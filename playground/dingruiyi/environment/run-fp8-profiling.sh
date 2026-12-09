@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BENCHMARK_DIR="${BENCHMARK_OUTPUT_DIR:-$(<"$ROOT/benchmarks/latest-model-benchmark.txt")}"
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+BENCHMARK_DIR="${BENCHMARK_OUTPUT_DIR:-$(<"$ROOT/playground/dingruiyi/benchmarks/latest-model-benchmark.txt")}"
 PROFILE_DIR="${FP8_PROFILE_OUTPUT_DIR:-$BENCHMARK_DIR/fp8-profile}"
 mkdir -p "$PROFILE_DIR"
 write_status() {
@@ -29,9 +29,9 @@ export PYTHONPATH='/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35
 export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 PYTORCH_ALLOC_CONF=expandable_segments:True
 unset PYTORCH_CUDA_ALLOC_CONF
 ulimit -c 0
-python "$ROOT/environment/profile-fp8-train.py" --check || { write_status instrumentation_invalid; exit 1; }
+python "$ROOT/playground/dingruiyi/environment/profile-fp8-train.py" --check || { write_status instrumentation_invalid; exit 1; }
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader > "$PROFILE_DIR/gpu.txt"
-sha256sum "$ROOT/train.py" "$ROOT/fp8.py" "$ROOT/environment/profile-fp8-train.py" > "$PROFILE_DIR/source-sha256.txt"
+sha256sum "$ROOT/train.py" "$ROOT/fp8.py" "$ROOT/playground/dingruiyi/environment/profile-fp8-train.py" > "$PROFILE_DIR/source-sha256.txt"
 failed=0
 for mode in fp8_native bf16_native; do
     run="$PROFILE_DIR/$mode"
@@ -54,11 +54,11 @@ for mode in fp8_native bf16_native; do
         fp8_native) args+=(--fp8) ;;
         bf16_native) args+=(--no-fp8) ;;
     esac
-    torchrun --standalone --nnodes=1 --nproc-per-node=1 "$ROOT/environment/profile-fp8-train.py" "${args[@]}" \
+    torchrun --standalone --nnodes=1 --nproc-per-node=1 "$ROOT/playground/dingruiyi/environment/profile-fp8-train.py" "${args[@]}" \
         > "$run/train.log" 2>&1
     rc=$?
     printf '%s\n' "$rc" > "$run/exit_code.txt"
-    python "$ROOT/environment/summarize-fp8-profile.py" "$PROFILE_DIR" > "$PROFILE_DIR/comparison.txt" 2>&1
+    python "$ROOT/playground/dingruiyi/environment/summarize-fp8-profile.py" "$PROFILE_DIR" > "$PROFILE_DIR/comparison.txt" 2>&1
     if [[ "$rc" != 0 ]]; then failed=1; fi
 done
 if [[ "$failed" == 0 ]]; then write_status completed; else write_status incomplete; fi

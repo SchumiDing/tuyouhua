@@ -11,7 +11,7 @@ import threading
 from pathlib import Path
 from types import MethodType
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def common_bf16_forward(model, input_ids, labels):
@@ -216,7 +216,7 @@ if __name__ == '__main__':
         if '--fp8' in sys.argv:
             import subprocess
             output = Path(sys.argv[sys.argv.index('--profile-output') + 1])
-            subprocess.run([sys.executable, str(ROOT / 'environment/test-fp8-profiler.py'),
+            subprocess.run([sys.executable, str(ROOT / 'playground/dingruiyi/environment/test-fp8-profiler.py'),
                             str(output / 'smoke')], check=True)
         namespace = {'__name__': '__main__', '__file__': str(ROOT / 'train.py'),
                      '_prepare_profile_model': prepare_profile_model,

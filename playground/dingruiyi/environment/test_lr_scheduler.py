@@ -2,11 +2,11 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import torch
 from lr_scheduler.cosine import cosine_lr_factor
 
-config = json.loads((Path(__file__).resolve().parents[1] / 'lr_scheduler' / 'cosine.json').read_text())
+config = json.loads((Path(__file__).resolve().parents[3] / 'lr_scheduler' / 'cosine.json').read_text())
 assert config['type'] == 'cosine'
 cycle, minimum = config['cycle_steps'], config['min_lr_ratio']
 param = torch.nn.Parameter(torch.ones(()))

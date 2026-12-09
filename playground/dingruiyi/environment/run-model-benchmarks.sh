@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 RUNTIME='/opt/qwen-pretrain/experimental-overlay'
 PLOT_RUNTIME='/opt/qwen-pretrain/plot-overlay'
 if [[ ! -d "$RUNTIME" ]]; then RUNTIME='/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-mhc-fp8-cu128'; fi
 if [[ ! -d "$PLOT_RUNTIME" ]]; then PLOT_RUNTIME='/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-plot'; fi
 DATA='/inspire/qb-ilm2/project/convex-and-nonlinear-optimization/public/fineweb10B/fineweb_train_*.bin'
-OUTPUT_BASE="$ROOT/benchmarks"
+OUTPUT_BASE="$ROOT/playground/dingruiyi/benchmarks"
 BATCH_SIZE=512
 SEQ_LEN=1024
 STEPS=25
@@ -78,7 +78,7 @@ for i in "${!models[@]}"; do
         printf '%s\n' "$rc" > "$OUTPUT_DIR/$run/exit_code.txt"
         echo "finished $run exit_code=$rc" | tee -a "$OUTPUT_DIR/benchmark.log"
         PYTHONPATH="$PLOT_RUNTIME${PYTHONPATH:+:$PYTHONPATH}" \
-            python "$ROOT/environment/plot-model-benchmarks.py" "$OUTPUT_DIR"
+            python "$ROOT/playground/dingruiyi/environment/plot-model-benchmarks.py" "$OUTPUT_DIR"
     done
 done
 if python - "$OUTPUT_DIR/summary.json" <<'PY'

@@ -9,7 +9,7 @@ import torch.nn.functional as F
 import torchao
 from torchao.float8.float8_linear import Float8Linear
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from model import build_model
 from fp8 import enable_fp8

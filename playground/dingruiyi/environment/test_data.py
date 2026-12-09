@@ -5,7 +5,7 @@ import numpy as np
 from torch.utils.data import DataLoader
 
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from data import FineWeb
 
 

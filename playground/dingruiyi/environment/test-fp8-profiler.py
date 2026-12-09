@@ -9,9 +9,9 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-spec = importlib.util.spec_from_file_location('profile_fp8_train', ROOT / 'environment/profile-fp8-train.py')
+spec = importlib.util.spec_from_file_location('profile_fp8_train', ROOT / 'playground/dingruiyi/environment/profile-fp8-train.py')
 profile = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(profile)
 from fp8 import enable_fp8
