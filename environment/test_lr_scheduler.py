@@ -2,9 +2,9 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import torch
-from pretrain.train import cosine_lr_factor
+from lr_scheduler.cosine import cosine_lr_factor
 
 config = json.loads((Path(__file__).resolve().parents[1] / 'lr_scheduler' / 'cosine.json').read_text())
 assert config['type'] == 'cosine'
