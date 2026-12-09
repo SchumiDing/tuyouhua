@@ -1,5 +1,5 @@
 {
   "type": "cosine",
-  "cycle_steps": 600,
-  "min_lr_ratio": 0.1
+  "cycle_steps": 300,
+  "min_lr_ratio": 0.05
 }
