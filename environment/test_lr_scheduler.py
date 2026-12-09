@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import torch
-from train import cosine_lr_factor
+from pretrain.base_train import cosine_lr_factor
 
 param = torch.nn.Parameter(torch.ones(()))
 optimizer = torch.optim.SGD([param], lr=1.0)
