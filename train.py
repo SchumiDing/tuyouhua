@@ -137,6 +137,7 @@ def main():
         raise ValueError('seq-len exceeds model context length')
     model.fused_loss = LigerFusedLinearCrossEntropyLoss(accum_dtype=torch.float32)
     model.forward = MethodType(fused_forward, model)
+
     model = model.to(device)
     if model.config._attn_implementation != 'flash_attention_3':
         raise RuntimeError('FlashAttention-3 was not enabled')
