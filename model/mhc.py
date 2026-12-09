@@ -4,7 +4,7 @@ from transformers.masking_utils import create_causal_mask
 from transformers.modeling_layers import GradientCheckpointingLayer
 from transformers.modeling_outputs import BaseModelOutputWithPast
 
-from mhc_ops import collapse, merge, project
+from .kernel.mhc_ops import collapse, merge, project
 
 
 class HyperConnection(GradientCheckpointingLayer):

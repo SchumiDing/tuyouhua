@@ -1,0 +1,30 @@
+[transformers] You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour
+Skipping import of cpp extensions due to incompatible torch version 2.9.1+cu128 for torchao version 0.14.1             Please see https://github.com/pytorch/ao/issues/2919 for more info
+global_batch=512 lr_cycle_steps=300 lr_min_ratio=0.05 shuffle=true workers_per_rank=8 train_tokens=10255324043 samples_per_epoch=10014965 gradient_checkpointing=true fp8=true
+fp8_linears=197 fp8_skipped_linears=[]
+[transformers] Casting fp32 inputs back to torch.bfloat16 for flash-attn compatibility.
+step=1 loss=11.039984 elapsed=40.81s  step_time=40.8079s muon_lr=0.02 adam_lr=0.0003 gpu_peak_gib=122.00 below_3.2=0/26
+step=2 loss=10.333523 elapsed=78.87s  step_time=38.0618s muon_lr=0.019999475619 adam_lr=0.000299992134284 gpu_peak_gib=122.01 below_3.2=0/26
+step=3 loss=9.635848 elapsed=116.93s  step_time=38.0641s muon_lr=0.0199979025337 adam_lr=0.000299968538006 gpu_peak_gib=122.01 below_3.2=0/26
+step=4 loss=9.144824 elapsed=155.00s  step_time=38.0673s muon_lr=0.0199952809179 adam_lr=0.000299929213769 gpu_peak_gib=122.01 below_3.2=0/26
+step=5 loss=8.843253 elapsed=193.08s  step_time=38.0787s muon_lr=0.0199916110611 adam_lr=0.000299874165916 gpu_peak_gib=122.01 below_3.2=0/26
+step=6 loss=8.591895 elapsed=231.16s  step_time=38.0738s muon_lr=0.0199868933682 adam_lr=0.000299803400523 gpu_peak_gib=122.01 below_3.2=0/26
+step=7 loss=8.328645 elapsed=269.22s  step_time=38.0690s muon_lr=0.0199811283601 adam_lr=0.000299716925402 gpu_peak_gib=122.01 below_3.2=0/26
+step=8 loss=8.076114 elapsed=307.30s  step_time=38.0710s muon_lr=0.0199743166734 adam_lr=0.000299614750101 gpu_peak_gib=122.01 below_3.2=0/26
+step=9 loss=7.874871 elapsed=345.37s  step_time=38.0703s muon_lr=0.0199664590599 adam_lr=0.000299496885898 gpu_peak_gib=122.01 below_3.2=0/26
+step=10 loss=7.840391 elapsed=383.49s  step_time=38.1219s muon_lr=0.019957556387 adam_lr=0.000299363345806 gpu_peak_gib=122.01 below_3.2=0/26
+step=11 loss=7.652242 elapsed=421.56s  step_time=38.0723s muon_lr=0.0199476096377 adam_lr=0.000299214144566 gpu_peak_gib=122.01 below_3.2=0/26
+step=12 loss=7.537328 elapsed=459.64s  step_time=38.0752s muon_lr=0.01993661991 adam_lr=0.000299049298651 gpu_peak_gib=122.01 below_3.2=0/26
+step=13 loss=7.406395 elapsed=497.72s  step_time=38.0787s muon_lr=0.0199245884172 adam_lr=0.000298868826258 gpu_peak_gib=122.01 below_3.2=0/26
+step=14 loss=7.322936 elapsed=535.81s  step_time=38.0951s muon_lr=0.0199115164873 adam_lr=0.00029867274731 gpu_peak_gib=122.01 below_3.2=0/26
+step=15 loss=7.237817 elapsed=573.89s  step_time=38.0827s muon_lr=0.0198974055637 adam_lr=0.000298461083455 gpu_peak_gib=122.01 below_3.2=0/26
+step=16 loss=7.170152 elapsed=611.98s  step_time=38.0841s muon_lr=0.0198822572039 adam_lr=0.000298233858059 gpu_peak_gib=122.01 below_3.2=0/26
+step=17 loss=7.174108 elapsed=650.06s  step_time=38.0831s muon_lr=0.0198660730804 adam_lr=0.000297991096206 gpu_peak_gib=122.01 below_3.2=0/26
+step=18 loss=7.064631 elapsed=688.15s  step_time=38.0844s muon_lr=0.0198488549798 adam_lr=0.000297732824697 gpu_peak_gib=122.01 below_3.2=0/26
+step=19 loss=7.007737 elapsed=726.23s  step_time=38.0851s muon_lr=0.019830604803 adam_lr=0.000297459072044 gpu_peak_gib=122.01 below_3.2=0/26
+step=20 loss=7.006802 elapsed=764.32s  step_time=38.0880s muon_lr=0.0198113245645 adam_lr=0.000297169868468 gpu_peak_gib=122.01 below_3.2=0/26
+step=21 loss=6.973571 elapsed=802.41s  step_time=38.0924s muon_lr=0.0197910163931 adam_lr=0.000296865245896 gpu_peak_gib=122.01 below_3.2=0/26
+step=22 loss=6.881250 elapsed=840.51s  step_time=38.0961s muon_lr=0.0197696825305 adam_lr=0.000296545237957 gpu_peak_gib=122.01 below_3.2=0/26
+step=23 loss=6.874902 elapsed=878.60s  step_time=38.0936s muon_lr=0.0197473253319 adam_lr=0.000296209879979 gpu_peak_gib=122.01 below_3.2=0/26
+step=24 loss=6.840442 elapsed=916.70s  step_time=38.0954s muon_lr=0.0197239472655 adam_lr=0.000295859208983 gpu_peak_gib=122.01 below_3.2=0/26
+step=25 loss=6.831295 elapsed=954.79s  step_time=38.0911s muon_lr=0.0196995509122 adam_lr=0.000295493263683 gpu_peak_gib=122.01 below_3.2=0/26

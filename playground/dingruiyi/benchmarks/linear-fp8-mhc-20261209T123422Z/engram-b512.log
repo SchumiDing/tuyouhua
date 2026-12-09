@@ -1,0 +1,1 @@
+{"gpu": "NVIDIA H200", "batch_size": 512, "sequence_length": 1024, "num_heads_per_order": 2, "head_dim": 64, "weight_dtype": "torch.float32", "warmup_iterations": 2, "measured_iterations": 3, "forward_ms_median": 0.6351360082626343, "backward_ms_median_including_gradient_fill": 0.7414720058441162, "peak_reserved_gib": 2.146484375}

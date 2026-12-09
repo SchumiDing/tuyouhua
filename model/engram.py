@@ -54,7 +54,7 @@ class EngramLookup(nn.Module):
     def hash_ids(self, input_ids, attention_mask=None):
         self._validate(input_ids, attention_mask)
         if input_ids.is_cuda:
-            from engram_ops import hash_ids
+            from .kernel.engram_ops import hash_ids
             return hash_ids(input_ids, attention_mask, self.token_id_map, self.table_sizes, self.offsets,
                             self.multipliers, self.pad_token_id)
         valid = attention_mask.bool() if attention_mask is not None else None
@@ -80,7 +80,7 @@ class EngramLookup(nn.Module):
     def forward(self, input_ids, attention_mask=None):
         self._validate(input_ids, attention_mask)
         if input_ids.is_cuda and not torch.are_deterministic_algorithms_enabled():
-            from engram_ops import lookup
+            from .kernel.engram_ops import lookup
             return lookup(input_ids, attention_mask, self.token_id_map, self.table_sizes, self.offsets,
                           self.multipliers, self.pad_token_id, self.embedding.weight)
         else:

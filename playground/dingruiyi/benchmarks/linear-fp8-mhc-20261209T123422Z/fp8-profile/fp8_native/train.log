@@ -1,0 +1,14 @@
+Skipping import of cpp extensions due to incompatible torch version 2.9.1+cu128 for torchao version 0.14.1             Please see https://github.com/pytorch/ao/issues/2919 for more info
+profile_saved=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/benchmarks/linear-fp8-mhc-20261209T123422Z/fp8-profile/fp8_native/smoke
+profiler_smoke=pass actual_fp8_scaled_mm_and_all_three_gemms=pass common_loss=pass
+[transformers] You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour
+Skipping import of cpp extensions due to incompatible torch version 2.9.1+cu128 for torchao version 0.14.1             Please see https://github.com/pytorch/ao/issues/2919 for more info
+global_batch=512 lr_cycle_steps=300 lr_min_ratio=0.05 shuffle=true workers_per_rank=8 train_tokens=10255324043 samples_per_epoch=10014965 gradient_checkpointing=true fp8=true
+fp8_linears=197 fp8_skipped_linears=[]
+[transformers] Casting fp32 inputs back to torch.bfloat16 for flash-attn compatibility.
+step=1 loss=11.040513 elapsed=28.66s  step_time=28.6622s muon_lr=0.02 adam_lr=0.0003 gpu_peak_gib=126.18 below_3.2=0/6
+step=2 loss=10.318187 elapsed=56.44s  step_time=27.7690s muon_lr=0.019999475619 adam_lr=0.000299992134284 gpu_peak_gib=126.18 below_3.2=0/6
+step=3 loss=9.635710 elapsed=84.21s  step_time=27.7694s muon_lr=0.0199979025337 adam_lr=0.000299968538006 gpu_peak_gib=126.18 below_3.2=0/6
+step=4 loss=9.207200 elapsed=112.44s  step_time=28.1791s muon_lr=0.0199952809179 adam_lr=0.000299929213769 gpu_peak_gib=126.18 below_3.2=0/6
+profile_saved=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/benchmarks/linear-fp8-mhc-20261209T123422Z/fp8-profile/fp8_native
+step=5 loss=9.028346 elapsed=166.15s  step_time=27.7737s muon_lr=0.0199916110611 adam_lr=0.000299874165916 gpu_peak_gib=126.18 below_3.2=0/6

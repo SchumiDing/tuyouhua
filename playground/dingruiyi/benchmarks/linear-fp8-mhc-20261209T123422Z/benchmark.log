@@ -1,0 +1,89 @@
+output=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/benchmarks/linear-fp8-mhc-20261209T123422Z batch=512 seq_len=1024 steps=50 workers=8 seed=42 checkpoints=disabled
+starting qwen3_bf16
+finished qwen3_bf16 exit_code=0
+starting qwen3_fp8
+benchmark_reconfigured target_steps=25; qwen3_fp8 stopped after 39 recorded steps
+output=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/benchmarks/linear-fp8-mhc-20261209T123422Z batch=512 seq_len=1024 steps=25 workers=8 seed=42 checkpoints=disabled
+reusing first 25 steps of qwen3_bf16
+reusing first 25 steps of qwen3_fp8
+starting qwen35_bf16
+finished qwen35_bf16 exit_code=0
+starting qwen35_fp8
+finished qwen35_fp8 exit_code=1
+starting qwen3_mhc_bf16
+finished qwen3_mhc_bf16 exit_code=1
+starting qwen3_mhc_fp8
+retry qwen35_fp8 after OOM using expandable_segments allocator; prior run preserved under history
+output=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/benchmarks/linear-fp8-mhc-20261209T123422Z batch=512 seq_len=1024 steps=25 workers=8 seed=42 checkpoints=disabled allocator=expandable_segments
+reusing first 25 steps of qwen3_bf16
+reusing first 25 steps of qwen3_fp8
+reusing first 25 steps of qwen35_bf16
+starting qwen35_fp8
+archived first mHC attempt and interrupted mHC launch; retrying with nested block checkpointing
+finished qwen35_fp8 exit_code=0
+starting qwen3_mhc_bf16
+finished qwen3_mhc_bf16 exit_code=1
+starting qwen3_mhc_fp8
+finished qwen3_mhc_fp8 exit_code=1
+starting qwen35_mhc_bf16
+finished qwen35_mhc_bf16 exit_code=1
+starting qwen35_mhc_fp8
+finished qwen35_mhc_fp8 exit_code=1
+benchmark_finished
+launching automatic continuation with fused mHC mixing; earlier failures preserved in history
+output=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/benchmarks/linear-fp8-mhc-20261209T123422Z batch=512 seq_len=1024 steps=25 workers=8 seed=42 checkpoints=disabled allocator=expandable_segments
+reusing first 25 steps of qwen3_bf16
+reusing first 25 steps of qwen3_fp8
+reusing first 25 steps of qwen35_bf16
+reusing first 25 steps of qwen35_fp8
+starting qwen3_mhc_bf16
+finished qwen3_mhc_bf16 exit_code=1
+starting qwen3_mhc_fp8
+finished qwen3_mhc_fp8 exit_code=1
+starting qwen35_mhc_bf16
+finished qwen35_mhc_bf16 exit_code=1
+starting qwen35_mhc_fp8
+finished qwen35_mhc_fp8 exit_code=1
+benchmark_incomplete
+output=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/benchmarks/linear-fp8-mhc-20261209T123422Z batch=512 seq_len=1024 steps=25 workers=8 seed=42 checkpoints=disabled allocator=expandable_segments
+reusing first 25 steps of qwen3_bf16
+reusing first 25 steps of qwen3_fp8
+reusing first 25 steps of qwen35_bf16
+reusing first 25 steps of qwen35_fp8
+starting qwen3_mhc_bf16
+finished qwen3_mhc_bf16 exit_code=1
+starting qwen3_mhc_fp8
+finished qwen3_mhc_fp8 exit_code=1
+starting qwen35_mhc_bf16
+finished qwen35_mhc_bf16 exit_code=1
+starting qwen35_mhc_fp8
+finished qwen35_mhc_fp8 exit_code=1
+benchmark_incomplete
+output=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/benchmarks/linear-fp8-mhc-20261209T123422Z batch=512 seq_len=1024 steps=25 workers=8 seed=42 checkpoints=disabled allocator=expandable_segments
+reusing first 25 steps of qwen3_bf16
+reusing first 25 steps of qwen3_fp8
+reusing first 25 steps of qwen35_bf16
+reusing first 25 steps of qwen35_fp8
+starting qwen3_mhc_bf16
+finished qwen3_mhc_bf16 exit_code=1
+starting qwen3_mhc_fp8
+finished qwen3_mhc_fp8 exit_code=1
+starting qwen35_mhc_bf16
+finished qwen35_mhc_bf16 exit_code=1
+starting qwen35_mhc_fp8
+finished qwen35_mhc_fp8 exit_code=1
+benchmark_incomplete
+automatically validating stream-tiled mHC and resuming unfinished runs
+output=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/benchmarks/linear-fp8-mhc-20261209T123422Z batch=512 seq_len=1024 steps=25 workers=8 seed=42 checkpoints=disabled allocator=expandable_segments
+reusing first 25 steps of qwen3_bf16
+reusing first 25 steps of qwen3_fp8
+reusing first 25 steps of qwen35_bf16
+reusing first 25 steps of qwen35_fp8
+starting qwen3_mhc_bf16
+finished qwen3_mhc_bf16 exit_code=0
+starting qwen3_mhc_fp8
+finished qwen3_mhc_fp8 exit_code=0
+starting qwen35_mhc_bf16
+finished qwen35_mhc_bf16 exit_code=0
+starting qwen35_mhc_fp8
+qwen35_mhc_fp8 stopped at user request; automatic retries cancelled

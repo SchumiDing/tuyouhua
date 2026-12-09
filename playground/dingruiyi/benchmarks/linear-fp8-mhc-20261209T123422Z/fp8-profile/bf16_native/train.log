@@ -1,0 +1,9 @@
+[transformers] You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour
+global_batch=512 lr_cycle_steps=300 lr_min_ratio=0.05 shuffle=true workers_per_rank=8 train_tokens=10255324043 samples_per_epoch=10014965 gradient_checkpointing=true fp8=false
+[transformers] Casting fp32 inputs back to torch.bfloat16 for flash-attn compatibility.
+step=1 loss=11.039747 elapsed=13.99s  step_time=13.9883s muon_lr=0.02 adam_lr=0.0003 gpu_peak_gib=111.17 below_3.2=0/6
+step=2 loss=10.313627 elapsed=26.74s  step_time=12.7523s muon_lr=0.019999475619 adam_lr=0.000299992134284 gpu_peak_gib=117.17 below_3.2=0/6
+step=3 loss=9.634117 elapsed=39.49s  step_time=12.7517s muon_lr=0.0199979025337 adam_lr=0.000299968538006 gpu_peak_gib=117.17 below_3.2=0/6
+step=4 loss=9.210279 elapsed=52.51s  step_time=12.9758s muon_lr=0.0199952809179 adam_lr=0.000299929213769 gpu_peak_gib=117.17 below_3.2=0/6
+profile_saved=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/benchmarks/linear-fp8-mhc-20261209T123422Z/fp8-profile/bf16_native
+step=5 loss=9.037711 elapsed=72.80s  step_time=12.7575s muon_lr=0.0199916110611 adam_lr=0.000299874165916 gpu_peak_gib=117.17 below_3.2=0/6
