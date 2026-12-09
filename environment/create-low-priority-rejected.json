@@ -1,0 +1,27 @@
+{
+  "name": "qwen-pretrain-cu128-env-1209",
+  "workspace_id": "ws-6040202d-b785-4b37-98b0-c68d65dd52ce",
+  "project_id": "project-0d19763a-9ba3-4e4d-91c0-0ae7266b2e3a",
+  "logic_compute_group_id": "lcg-cd05d6f9-913c-4665-a11f-1c01a97eb954",
+  "quota_id": "08c34576-e184-41e2-a3f8-0bd35654d312",
+  "cpu_count": 10,
+  "gpu_count": 1,
+  "memory_size": 100,
+  "shared_memory_size": 32,
+  "mirror_id": "image-73ee1901-8767-48c4-b8c8-3f200980fd4a",
+  "mirror_url": "docker.sii.shaipower.online/inspire-studio/jagg-grpo-cu128:torch2.9.1-fa2.8.3-cu128-sm89-sm90-global-20261025",
+  "runtime": "standard",
+  "server_type": "NOTEBOOK",
+  "flatten_mode": "FLATTEN_OFF",
+  "task_priority": 3,
+  "auto_stop": false,
+  "allow_ssh": false,
+  "resource_spec_price": {
+    "cpu_count": 10,
+    "gpu_count": 1,
+    "gpu_type": "NVIDIA_4090_48G",
+    "memory_size_gib": 100,
+    "quota_id": "08c34576-e184-41e2-a3f8-0bd35654d312",
+    "logic_compute_group_id": "lcg-cd05d6f9-913c-4665-a11f-1c01a97eb954"
+  }
+}

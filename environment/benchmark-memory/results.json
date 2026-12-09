@@ -1,0 +1,32 @@
+{
+  "b128_no_recompute": {
+    "global_batch": 128,
+    "seq_len": 1024,
+    "steps": 12,
+    "measured_interval_steps": [
+      4,
+      12
+    ],
+    "mean_step_s": 4.18625,
+    "median_step_s": 4.369999999999999,
+    "tokens_per_s": 31310.122424604357,
+    "gpu_peak_reserved_gib": 78.49,
+    "checkpoint_every_step": true
+  },
+  "b1024_recompute": {
+    "global_batch": 1024,
+    "seq_len": 1024,
+    "steps": 12,
+    "measured_interval_steps": [
+      4,
+      12
+    ],
+    "mean_step_s": 8.5625,
+    "median_step_s": 8.98,
+    "tokens_per_s": 122461.4306569343,
+    "gpu_peak_reserved_gib": 62.18,
+    "checkpoint_every_step": true
+  },
+  "throughput_ratio": 3.911240875912409,
+  "selected": "b1024_recompute"
+}
