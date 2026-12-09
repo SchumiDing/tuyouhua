@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-MODEL_CONFIG="$ROOT/model"
+MODEL_CONFIG="$ROOT/model/config.json"
 LR_SCHEDULER_CONFIG="$ROOT/lr_scheduler/cosine.json"
 DATA='/inspire/qb-ilm2/project/convex-and-nonlinear-optimization/public/fineweb10B/fineweb_train_*.bin'
 OUTPUT_DIR="$ROOT/checkpoints"

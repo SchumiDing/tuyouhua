@@ -8,6 +8,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import MethodType
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -17,23 +18,18 @@ import torch
 import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data import DataLoader, IterableDataset, get_worker_info
-from transformers import AutoConfig, Qwen3Config, Qwen3ForCausalLM
 from liger_kernel.transformers import LigerFusedLinearCrossEntropyLoss
 from lr_scheduler.cosine import cosine_lr_factor
+from model import build_model
 
 DATA = '/inspire/qb-ilm2/project/convex-and-nonlinear-optimization/public/fineweb10B/fineweb_train_*.bin'
 OUT = ROOT / 'checkpoints'
 BATCH = 1024
 
 
-class FusedQwen3(Qwen3ForCausalLM):
-    def __init__(self, config):
-        super().__init__(config)
-        self.fused_loss = LigerFusedLinearCrossEntropyLoss(accum_dtype=torch.float32)
-
-    def forward(self, input_ids, labels):
-        hidden = self.model(input_ids=input_ids).last_hidden_state
-        return self.fused_loss(self.lm_head.weight, hidden.reshape(-1, hidden.size(-1)), labels.reshape(-1))
+def fused_forward(model, input_ids, labels):
+    hidden = model.model(input_ids=input_ids).last_hidden_state
+    return model.fused_loss(model.lm_head.weight, hidden.reshape(-1, hidden.size(-1)), labels.reshape(-1))
 
 
 class FineWeb(IterableDataset):
@@ -92,7 +88,7 @@ def main():
     p.add_argument('--adam-lr', type=float, default=3e-4)
     p.add_argument('--data', default=DATA, help='Training shard glob')
     p.add_argument('--output-dir', default=str(OUT))
-    p.add_argument('--model-config', default=str(ROOT / 'model'), help='Qwen3 model configuration directory')
+    p.add_argument('--model-config', default=str(ROOT / 'model' / 'config.json'))
     p.add_argument('--lr-scheduler-config', default=str(ROOT / 'lr_scheduler' / 'cosine.json'))
     p.add_argument('--batch-size', type=int, default=BATCH, help='Global batch size')
     p.add_argument('--max-steps', type=int, default=None, help='Optional limit, e.g. for a smoke test')
@@ -132,14 +128,16 @@ def main():
         raise ValueError('batch size must be positive and divisible by world size; other sizes must be positive')
     local_batch = args.batch_size // world
     torch.manual_seed(args.seed)
-    # Qwen3-0.6B architecture, with GPT-2's 50,257-token vocabulary.
-    config = AutoConfig.from_pretrained(args.model_config, local_files_only=True,
-                                        attn_implementation='flash_attention_3')
-    if not isinstance(config, Qwen3Config):
-        raise ValueError('Only Qwen3 model configurations are currently supported')
+    with open(args.model_config, encoding='utf-8') as file:
+        model_config = json.load(file)
+    model_config['attn_implementation'] = 'flash_attention_3'
+    model = build_model(model_config)
+    config = model.config
     if args.seq_len > config.max_position_embeddings:
         raise ValueError('seq-len exceeds model context length')
-    model = FusedQwen3(config).to(device)
+    model.fused_loss = LigerFusedLinearCrossEntropyLoss(accum_dtype=torch.float32)
+    model.forward = MethodType(fused_forward, model)
+    model = model.to(device)
     if model.config._attn_implementation != 'flash_attention_3':
         raise RuntimeError('FlashAttention-3 was not enabled')
     if args.gradient_checkpointing:
