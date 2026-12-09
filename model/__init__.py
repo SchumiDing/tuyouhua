@@ -2,8 +2,18 @@ from .qwen3 import build_qwen3
 
 
 def build_model(config):
-    builders = {'qwen3': build_qwen3}
+    config = dict(config)
     model_type = config.get('model_type')
-    if model_type not in builders:
+    mhc = config.pop('mhc', None)
+    if model_type == 'qwen3':
+        model = build_qwen3(config)
+    elif model_type in ('qwen3_5', 'qwen3_5_text'):
+        from .qwen35 import build_qwen35
+        model = build_qwen35(config)
+    else:
         raise ValueError(f'Unsupported model type: {model_type}')
-    return builders[model_type](config)
+    if mhc:
+        from .mhc import add_mhc
+        add_mhc(model, **mhc)
+        model.config.mhc = mhc
+    return model

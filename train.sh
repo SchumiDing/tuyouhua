@@ -20,12 +20,44 @@ STOP_LOSS=3.2
 STOP_STREAK=5
 KEEP_CHECKPOINTS=10
 GRADIENT_CHECKPOINTING=true
+FP8=false                    # FP8 linear GEMMs with FP32 master weights.
+FP8_LOSS_CHUNK_SIZE=8192
+EXPERIMENT_RUNTIME='/opt/qwen-pretrain/experimental-overlay'
+EXTRA_KERNELS_RUNTIME='/opt/qwen-pretrain/fp8-extras-overlay'
+if [[ ! -d "$EXPERIMENT_RUNTIME" ]]; then
+    EXPERIMENT_RUNTIME='/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-mhc-fp8-cu128'
+fi
+if [[ ! -d "$EXTRA_KERNELS_RUNTIME" ]]; then
+    EXTRA_KERNELS_RUNTIME='/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-fp8-extras-cu128'
+fi
 MAX_STEPS=''                  # Empty means train until the loss condition is met.
 LR_CYCLE_STEPS=''             # Empty uses the value in LR_SCHEDULER_CONFIG.
 
 cd "$ROOT"
 if [[ -f /opt/qwen-pretrain/activate.sh ]]; then
     source /opt/qwen-pretrain/activate.sh
+fi
+selected_config="$MODEL_CONFIG"
+selected_fp8="$FP8"
+for ((i=1; i<=$#; i++)); do
+    arg="${!i}"
+    case "$arg" in
+        --model-config) ((i+=1)); selected_config="${!i}" ;;
+        --model-config=*) selected_config="${arg#*=}" ;;
+        --fp8) selected_fp8=true ;;
+        --no-fp8) selected_fp8=false ;;
+    esac
+done
+model_runtime=$(python -c 'import json,sys; c=json.load(open(sys.argv[1])); print(int(c.get("model_type") in ("qwen3_5", "qwen3_5_text") or bool(c.get("mhc"))))' "$selected_config")
+if [[ "$selected_fp8" == true || "$model_runtime" == 1 ]]; then
+    if [[ ! -d "$EXPERIMENT_RUNTIME" ]]; then
+        printf '%s\n' "Missing experimental runtime: $EXPERIMENT_RUNTIME" >&2
+        exit 2
+    fi
+    if [[ -d "$EXTRA_KERNELS_RUNTIME" ]]; then
+        export PYTHONPATH="$EXTRA_KERNELS_RUNTIME${PYTHONPATH:+:$PYTHONPATH}"
+    fi
+    export PYTHONPATH="$EXPERIMENT_RUNTIME${PYTHONPATH:+:$PYTHONPATH}"
 fi
 args=(--model-config "$MODEL_CONFIG" --lr-scheduler-config "$LR_SCHEDULER_CONFIG"
       --data "$DATA" --output-dir "$OUTPUT_DIR" --batch-size "$BATCH_SIZE"
@@ -46,6 +78,14 @@ elif [[ "$GRADIENT_CHECKPOINTING" == false ]]; then
     args+=(--no-gradient-checkpointing)
 else
     printf '%s\n' 'GRADIENT_CHECKPOINTING must be true or false' >&2
+    exit 2
+fi
+if [[ "$FP8" == true ]]; then
+    args+=(--fp8 --fp8-loss-chunk-size "$FP8_LOSS_CHUNK_SIZE")
+elif [[ "$FP8" == false ]]; then
+    args+=(--no-fp8)
+else
+    printf '%s\n' 'FP8 must be true or false' >&2
     exit 2
 fi
 if [[ -n "$MAX_STEPS" ]]; then args+=(--max-steps "$MAX_STEPS"); fi
