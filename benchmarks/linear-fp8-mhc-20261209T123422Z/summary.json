@@ -67,14 +67,14 @@
   },
   {
     "run": "qwen3_mhc_bf16",
-    "status": "failed",
-    "exit_code": 1,
-    "steps": 0,
-    "recorded_steps": 0,
+    "status": "success",
+    "exit_code": 0,
+    "steps": 25,
+    "recorded_steps": 25,
     "allocator": "expandable_segments:True",
-    "final_loss": null,
-    "median_step_time_s": null,
-    "peak_gib": null
+    "final_loss": 6.822495,
+    "median_step_time_s": 22.142049999999998,
+    "peak_gib": 111.0
   },
   {
     "run": "qwen3_mhc_fp8",

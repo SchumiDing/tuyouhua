@@ -1,0 +1,6 @@
+/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/environment/check-extra-kernels.py:9: DeprecationWarning: Using deprecated internal API from Transformer Engine. transformer_engine.pytorch.fp8 will be removed in a future release.
+  from transformer_engine.pytorch.fp8 import FP8GlobalStateManager
+transformer_engine_fp8_forward_backward=pass
+flashinfer_fp8_bmm=pass max_abs_error=0.132935
+deepgemm_fp8_gemm=pass relative_error=0.001687
+Warning: please use at least NVCC 12.9 for the best DeepGEMM performance

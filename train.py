@@ -70,6 +70,7 @@ def main():
     p.add_argument('--expected-shards', type=int, default=103, help='Set to 0 for other datasets')
     p.add_argument('--lr-cycle-steps', type=int, default=None, help='Override the scheduler configuration')
     p.add_argument('--gradient-checkpointing', action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument('--mhc-checkpoint-group-size', type=int, default=None)
     p.add_argument('--fp8', action=argparse.BooleanOptionalAction, default=False)
     p.add_argument('--fp8-loss-chunk-size', type=int, default=8192)
     p.add_argument('--checkpoint', action=argparse.BooleanOptionalAction, default=True)
@@ -110,6 +111,10 @@ def main():
     torch.manual_seed(args.seed)
     with open(args.model_config, encoding='utf-8') as file:
         model_config = json.load(file)
+    if args.mhc_checkpoint_group_size is not None:
+        if args.mhc_checkpoint_group_size < 1 or not model_config.get('mhc'):
+            raise ValueError('mHC checkpoint group size requires an mHC model and must be positive')
+        model_config['mhc']['checkpoint_group_size'] = args.mhc_checkpoint_group_size
     model_config['attn_implementation'] = 'flash_attention_3'
     model = build_model(model_config)
     config = model.config

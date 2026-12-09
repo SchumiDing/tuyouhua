@@ -1,0 +1,8 @@
+{
+  "table_size": 65521,
+  "num_heads": 2,
+  "embedding_dim": 64,
+  "pad_token_id": 50256,
+  "seed": 42,
+  "layer_id": 0
+}

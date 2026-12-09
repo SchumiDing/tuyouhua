@@ -27,3 +27,35 @@ def collapse(pre, residual):
 
 def merge(residual, output, post, mix):
     return (_merge_cuda if residual.is_cuda else _merge)(residual, output, post, mix)
+
+
+def _square_sum(x):
+    return x.float().square().sum(-1, keepdim=True)
+
+
+_square_sum_cuda = torch.compile(_square_sum, fullgraph=True, options={'triton.cudagraphs': False})
+
+
+def _normalize(x, scale):
+    return x.float() * scale
+
+
+_normalize_cuda = torch.compile(_normalize, fullgraph=True, options={'triton.cudagraphs': False})
+
+
+def project(residual, weight, eps):
+    import torch.nn.functional as F
+    streams, hidden = residual.shape[-2:]
+    squared_sum = None
+    for i in range(streams):
+        chunk = residual[..., i, :]
+        square = (_square_sum_cuda if residual.is_cuda else _square_sum)(chunk)
+        squared_sum = square if squared_sum is None else squared_sum + square
+    scale = torch.rsqrt(squared_sum / (streams * hidden) + eps)
+    projected = None
+    for i in range(streams):
+        chunk = residual[..., i, :]
+        normalized = (_normalize_cuda if residual.is_cuda else _normalize)(chunk, scale)
+        part = F.linear(normalized, weight[:, i * hidden:(i + 1) * hidden].float())
+        projected = part if projected is None else projected + part
+    return projected

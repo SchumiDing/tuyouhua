@@ -19,7 +19,8 @@ source /opt/qwen-pretrain/activate.sh
 export PYTHONPATH="$RUNTIME${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONDONTWRITEBYTECODE=1
 export OMP_NUM_THREADS=1
-export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+unset PYTORCH_CUDA_ALLOC_CONF
+export PYTORCH_ALLOC_CONF=expandable_segments:True
 ulimit -c 0
 mkdir -p "$OUTPUT_BASE"
 if [[ -n "${BENCHMARK_OUTPUT_DIR:-}" ]]; then
@@ -56,10 +57,19 @@ for i in "${!models[@]}"; do
               --seq-len "$SEQ_LEN" --num-workers "$NUM_WORKERS" --expected-shards "$EXPECTED_SHARDS"
               --seed "$SEED" --shuffle --gradient-checkpointing --max-steps "$STEPS" --stop-streak "$((STEPS + 1))"
               --no-checkpoint --step-timing)
-        if [[ "$precision" == fp8 ]]; then args+=(--fp8); else args+=(--no-fp8); fi
+        if [[ "${names[$i]}" == *_mhc ]]; then
+            args+=(--mhc-checkpoint-group-size "${MHC_CHECKPOINT_GROUP_SIZE:-4}")
+        fi
+        if [[ "$precision" == fp8 ]]; then
+            args+=(--fp8 --fp8-loss-chunk-size "${FP8_LOSS_CHUNK_SIZE:-8192}")
+        else
+            args+=(--no-fp8)
+        fi
         mkdir "$OUTPUT_DIR/$run"
-        printf '%s\n' "$PYTORCH_CUDA_ALLOC_CONF" > "$OUTPUT_DIR/$run/allocator.txt"
-        sha256sum "$ROOT/train.py" "$ROOT/data.py" "$ROOT/fp8.py" "$ROOT/model/"*.py \
+        printf '%s\n' "$PYTORCH_ALLOC_CONF" > "$OUTPUT_DIR/$run/allocator.txt"
+        printf 'mhc_checkpoint_group_size=%s\nfp8_loss_chunk_size=%s\n' \
+            "${MHC_CHECKPOINT_GROUP_SIZE:-4}" "${FP8_LOSS_CHUNK_SIZE:-8192}" > "$OUTPUT_DIR/$run/settings.txt"
+        sha256sum "$ROOT/train.py" "$ROOT/data.py" "$ROOT/fp8.py" "$ROOT/mhc_ops.py" "$ROOT/model/"*.py \
             "$ROOT/model/${models[$i]}" "$ROOT/lr_scheduler/cosine.json" > "$OUTPUT_DIR/$run/source-sha256.txt"
         set +e
         torchrun --standalone --nnodes=1 --nproc-per-node=1 "$ROOT/train.py" "${args[@]}" 2>&1 | tee "$OUTPUT_DIR/$run/train.log"
@@ -71,4 +81,16 @@ for i in "${!models[@]}"; do
             python "$ROOT/environment/plot-model-benchmarks.py" "$OUTPUT_DIR"
     done
 done
-echo 'benchmark_finished' | tee -a "$OUTPUT_DIR/benchmark.log"
+if python - "$OUTPUT_DIR/summary.json" <<'PY'
+import json,sys
+runs = json.load(open(sys.argv[1]))
+expected = {f'{m}_{p}' for m in ('qwen3','qwen35','qwen3_mhc','qwen35_mhc') for p in ('bf16','fp8')}
+ok = {r['run'] for r in runs if r['steps'] == 25 and r['status'] in ('success','target_reached_stopped')}
+raise SystemExit(0 if ok == expected else 1)
+PY
+then
+    echo 'benchmark_finished' | tee -a "$OUTPUT_DIR/benchmark.log"
+else
+    echo 'benchmark_incomplete' | tee -a "$OUTPUT_DIR/benchmark.log"
+    exit 1
+fi

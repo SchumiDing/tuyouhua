@@ -1,0 +1,2 @@
+engram_fused_forward_kernels=1
+engram_2gram_3gram_lookup=pass cpu_and_cuda

@@ -1,0 +1,7 @@
+[transformers] You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour
+[transformers] Casting fp32 inputs back to torch.bfloat16 for flash-attn compatibility.
+config.json: fp8 loss=5.54629, reference=5.54405, embedding_grad_relative_error=0.12216, FP32_master=pass
+Detected NVIDIA Hopper (sm90) with Triton 3.5.1. Triton 3.9.0 or newer is recommended for Hopper and Blackwell. Please consider upgrading Triton.
+qwen35.json: fp8 loss=5.54435, reference=5.54807, embedding_grad_relative_error=0.10353, FP32_master=pass
+qwen3_mhc.json: fp8 loss=5.54078, reference=5.54046, embedding_grad_relative_error=0.13047, FP32_master=pass
+qwen35_mhc.json: fp8 loss=5.54642, reference=5.54994, embedding_grad_relative_error=0.10306, FP32_master=pass

@@ -1,11 +1,10 @@
 import torch
-import torch.nn.functional as F
 from torch import nn
 from transformers.masking_utils import create_causal_mask
 from transformers.modeling_layers import GradientCheckpointingLayer
 from transformers.modeling_outputs import BaseModelOutputWithPast
 
-from mhc_ops import collapse, merge
+from mhc_ops import collapse, merge, project
 
 
 class HyperConnection(GradientCheckpointingLayer):
@@ -20,10 +19,7 @@ class HyperConnection(GradientCheckpointingLayer):
     def forward(self, residual):
         n, eps = self.streams, self.eps
         with torch.autocast(device_type=residual.device.type, enabled=False):
-            flat = residual.flatten(-2).float()
-            flat = flat * torch.rsqrt(flat.square().mean(-1, keepdim=True) + eps)
-            pre, post, mix = F.linear(flat, self.weight.float()).split([n, n, n * n], -1)
-            del flat
+            pre, post, mix = project(residual, self.weight, eps).split([n, n, n * n], -1)
             pre_bias, post_bias, mix_bias = self.bias.float().split([n, n, n * n])
             pre = (pre * self.scale[0] + pre_bias).sigmoid() + eps
             post = 2 * (post * self.scale[1] + post_bias).sigmoid()
@@ -52,10 +48,7 @@ class HyperHead(GradientCheckpointingLayer):
 
     def forward(self, residual):
         with torch.autocast(device_type=residual.device.type, enabled=False):
-            flat = residual.flatten(-2).float()
-            flat = flat * torch.rsqrt(flat.square().mean(-1, keepdim=True) + self.eps)
-            pre = (F.linear(flat, self.weight.float()) * self.scale + self.bias).sigmoid() + self.eps
-            del flat
+            pre = (project(residual, self.weight, self.eps) * self.scale + self.bias).sigmoid() + self.eps
             return collapse(pre, residual)
 
 

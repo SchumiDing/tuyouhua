@@ -24,11 +24,15 @@ FP8=false                    # FP8 linear GEMMs with FP32 master weights.
 FP8_LOSS_CHUNK_SIZE=8192
 EXPERIMENT_RUNTIME='/opt/qwen-pretrain/experimental-overlay'
 EXTRA_KERNELS_RUNTIME='/opt/qwen-pretrain/fp8-extras-overlay'
+TORCHAO_RUNTIME='/opt/qwen-pretrain/torchao015-overlay'
 if [[ ! -d "$EXPERIMENT_RUNTIME" ]]; then
     EXPERIMENT_RUNTIME='/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-mhc-fp8-cu128'
 fi
 if [[ ! -d "$EXTRA_KERNELS_RUNTIME" ]]; then
     EXTRA_KERNELS_RUNTIME='/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-fp8-extras-cu128'
+fi
+if [[ ! -d "$TORCHAO_RUNTIME" ]]; then
+    TORCHAO_RUNTIME='/inspire/hdd/global_user/260108540212/pretrain/runtime/torchao015-cu128'
 fi
 MAX_STEPS=''                  # Empty means train until the loss condition is met.
 LR_CYCLE_STEPS=''             # Empty uses the value in LR_SCHEDULER_CONFIG.
@@ -58,6 +62,9 @@ if [[ "$selected_fp8" == true || "$model_runtime" == 1 ]]; then
         export PYTHONPATH="$EXTRA_KERNELS_RUNTIME${PYTHONPATH:+:$PYTHONPATH}"
     fi
     export PYTHONPATH="$EXPERIMENT_RUNTIME${PYTHONPATH:+:$PYTHONPATH}"
+    if [[ "$selected_fp8" == true && -d "$TORCHAO_RUNTIME" ]]; then
+        export PYTHONPATH="$TORCHAO_RUNTIME:$PYTHONPATH"
+    fi
 fi
 args=(--model-config "$MODEL_CONFIG" --lr-scheduler-config "$LR_SCHEDULER_CONFIG"
       --data "$DATA" --output-dir "$OUTPUT_DIR" --batch-size "$BATCH_SIZE"
