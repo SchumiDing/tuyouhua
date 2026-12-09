@@ -1,7 +1,6 @@
 import fcntl
 import glob
 import os
-import re
 from bisect import bisect_right
 from pathlib import Path
 

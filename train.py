@@ -1,10 +1,11 @@
 import argparse
-import glob
 import json
 import math
 import os
 import re
+import shutil
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -13,12 +14,12 @@ from types import MethodType
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'vendor'))
-import numpy as np
 import torch
 import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel as DDP
-from torch.utils.data import DataLoader, IterableDataset, get_worker_info
+from torch.utils.data import DataLoader
 from liger_kernel.transformers import LigerFusedLinearCrossEntropyLoss
+from data import FineWeb
 from lr_scheduler.cosine import cosine_lr_factor
 from model import build_model
 
@@ -32,34 +33,6 @@ def fused_forward(model, input_ids, labels):
     return model.fused_loss(model.lm_head.weight, hidden.reshape(-1, hidden.size(-1)), labels.reshape(-1))
 
 
-class FineWeb(IterableDataset):
-    def __init__(self, rank, world, batch_size, length, pattern):
-        self.rank, self.world, self.batch_size, self.length = rank, world, batch_size, length
-        self.files = sorted(glob.glob(pattern))
-        if not self.files:
-            raise FileNotFoundError(pattern)
-
-    def __iter__(self):
-        info = get_worker_info()
-        worker, workers = (info.id, info.num_workers) if info else (0, 1)
-        size = self.batch_size * self.length
-        stride = self.world * workers * size
-        while True:
-            yielded = False
-            for path in self.files:
-                header = np.fromfile(path, dtype='<i4', count=256)
-                if len(header) != 256 or header[0] != 20240520 or header[1] != 1:
-                    raise ValueError(f'Unexpected FineWeb header: {path}')
-                tokens = np.memmap(path, dtype='<u2', mode='r', offset=1024)
-                if len(tokens) != header[2]:
-                    raise ValueError(f'Unexpected token count: {path}')
-                for start in range(0, len(tokens) - stride, stride):
-                    yielded = True
-                    pos = start + (self.rank * workers + worker) * size
-                    x = np.array(tokens[pos:pos + size + 1], dtype=np.int64)
-                    yield torch.from_numpy(x[:-1].reshape(self.batch_size, self.length)), torch.from_numpy(x[1:].reshape(self.batch_size, self.length))
-            if not yielded:
-                raise ValueError('No shard is long enough for all ranks and DataLoader workers')
 def cpu_copy(obj):
     if isinstance(obj, torch.Tensor):
         return obj.detach().to('cpu', copy=True)
@@ -92,7 +65,9 @@ def main():
     p.add_argument('--lr-scheduler-config', default=str(ROOT / 'lr_scheduler' / 'cosine.json'))
     p.add_argument('--batch-size', type=int, default=BATCH, help='Global batch size')
     p.add_argument('--max-steps', type=int, default=None, help='Optional limit, e.g. for a smoke test')
-    p.add_argument('--num-workers', type=int, default=16)
+    p.add_argument('--num-workers', type=int, default=8)
+    p.add_argument('--shuffle', action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument('--expected-shards', type=int, default=103, help='Set to 0 for other datasets')
     p.add_argument('--lr-cycle-steps', type=int, default=None, help='Override the scheduler configuration')
     p.add_argument('--gradient-checkpointing', action=argparse.BooleanOptionalAction, default=True)
     p.add_argument('--seed', type=int, default=42)
@@ -122,7 +97,8 @@ def main():
     import flash_attn_interface
     if (args.seq_len <= 0 or args.batch_size <= 0
             or args.batch_size % world
-            or args.num_workers < 0 or (args.max_steps is not None and args.max_steps <= 0)
+            or args.num_workers < 0 or args.expected_shards < 0 or args.seed < 0
+            or (args.max_steps is not None and args.max_steps <= 0)
             or not math.isfinite(args.stop_loss) or args.stop_loss <= 0
             or args.stop_streak <= 0 or args.keep_checkpoints <= 0):
         raise ValueError('batch size must be positive and divisible by world size; other sizes must be positive')
@@ -152,7 +128,19 @@ def main():
     for name, param in model.module.named_parameters():
         (muon if param.ndim == 2 and not name.startswith(('model.embed_tokens.', 'lm_head.')) else adam).append(param)
     optimizers = [torch.optim.Muon(muon, lr=args.muon_lr), torch.optim.AdamW(adam, lr=args.adam_lr)]
-    dataset = FineWeb(rank, world, local_batch, args.seq_len, args.data)
+    shuffle_dir = None
+    if args.shuffle:
+        paths = [tempfile.mkdtemp(prefix='fineweb-shuffle-', dir='/dev/shm') if rank == 0 else None]
+        dist.broadcast_object_list(paths, src=0, device=device)
+        shuffle_dir = paths[0]
+    pad_token_id = config.pad_token_id if config.pad_token_id is not None else config.eos_token_id
+    if isinstance(pad_token_id, list):
+        pad_token_id = pad_token_id[0]
+    if pad_token_id is None:
+        pad_token_id = 0
+    dataset = FineWeb(rank, world, local_batch, args.seq_len, args.data, shuffle=args.shuffle,
+                      seed=args.seed, shuffle_dir=shuffle_dir, expected_shards=args.expected_shards,
+                      pad_token_id=pad_token_id)
     schedulers = [torch.optim.lr_scheduler.LambdaLR(
         opt, lambda step: cosine_lr_factor(step, args.lr_cycle_steps, min_lr_ratio))
                   for opt in optimizers]
@@ -163,6 +151,8 @@ def main():
     if rank == 0:
         out.mkdir(parents=True, exist_ok=True)
         print(f'global_batch={args.batch_size} lr_cycle_steps={args.lr_cycle_steps} lr_min_ratio={min_lr_ratio} '
+              f'shuffle={str(args.shuffle).lower()} workers_per_rank={args.num_workers} '
+              f'train_tokens={dataset.total_tokens} samples_per_epoch={dataset.samples_per_epoch} '
               f'gradient_checkpointing={str(args.gradient_checkpointing).lower()}', flush=True)
     step, streak = 0, 0
     train_start = time.monotonic()
@@ -172,8 +162,12 @@ def main():
                 opt.zero_grad(set_to_none=True)
             x, y = next(data)
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
+            local_valid = (y != -100).sum()
+            global_valid = local_valid.clone()
+            dist.all_reduce(global_valid, op=dist.ReduceOp.SUM)
             with torch.autocast('cuda', dtype=torch.bfloat16):
                 loss = model(input_ids=x, labels=y)
+                loss = loss * (local_valid * world / global_valid)
             loss.backward()
             loss_mean = loss.detach().clone()
             dist.all_reduce(loss_mean, op=dist.ReduceOp.AVG)
@@ -208,6 +202,8 @@ def main():
                 if pending is not None:
                     pending.result()
             finally:
+                if shuffle_dir:
+                    shutil.rmtree(shuffle_dir, ignore_errors=True)
                 dist.destroy_process_group()
         else:
             dist.destroy_process_group()

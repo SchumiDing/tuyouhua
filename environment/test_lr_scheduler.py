@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -5,14 +6,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import torch
 from pretrain.train import cosine_lr_factor
 
+config = json.loads((Path(__file__).resolve().parents[1] / 'lr_scheduler' / 'cosine.json').read_text())
+assert config['type'] == 'cosine'
+cycle, minimum = config['cycle_steps'], config['min_lr_ratio']
 param = torch.nn.Parameter(torch.ones(()))
 optimizer = torch.optim.SGD([param], lr=1.0)
-scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: cosine_lr_factor(step, 600))
+scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: cosine_lr_factor(step, cycle, minimum))
 rates = []
-for _ in range(1201):
+for _ in range(2 * cycle + 1):
     rates.append(optimizer.param_groups[0]['lr'])
     optimizer.step()
     scheduler.step()
-for step, expected in [(1, 1.0), (600, 0.1), (601, 1.0), (1200, 0.1), (1201, 1.0)]:
+for step, expected in [(1, 1.0), (cycle, minimum), (cycle + 1, 1.0),
+                       (2 * cycle, minimum), (2 * cycle + 1, 1.0)]:
     assert abs(rates[step - 1] - expected) < 1e-12, (step, rates[step - 1])
-print('cosine_cycle_preflight=pass cycle_steps=600 min_ratio=0.1', flush=True)
+print(f'cosine_cycle_preflight=pass cycle_steps={cycle} min_ratio={minimum}', flush=True)

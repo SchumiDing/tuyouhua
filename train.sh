@@ -10,7 +10,9 @@ OUTPUT_DIR="$ROOT/checkpoints"
 NPROC_PER_NODE=4
 BATCH_SIZE=1024               # Global batch size across all GPUs.
 SEQ_LEN=1024
-NUM_WORKERS=16                # DataLoader workers per GPU process.
+NUM_WORKERS=8                 # DataLoader workers per GPU process.
+SHUFFLE=true                  # Shuffle all sequence samples once per epoch.
+EXPECTED_SHARDS=103           # Set to 0 for a different dataset.
 MUON_LR=0.02
 ADAM_LR=0.0003
 SEED=42
@@ -27,9 +29,17 @@ if [[ -f /opt/qwen-pretrain/activate.sh ]]; then
 fi
 args=(--model-config "$MODEL_CONFIG" --lr-scheduler-config "$LR_SCHEDULER_CONFIG"
       --data "$DATA" --output-dir "$OUTPUT_DIR" --batch-size "$BATCH_SIZE"
-      --seq-len "$SEQ_LEN" --num-workers "$NUM_WORKERS" --muon-lr "$MUON_LR"
+      --seq-len "$SEQ_LEN" --num-workers "$NUM_WORKERS" --expected-shards "$EXPECTED_SHARDS" --muon-lr "$MUON_LR"
       --adam-lr "$ADAM_LR" --seed "$SEED" --stop-loss "$STOP_LOSS"
       --stop-streak "$STOP_STREAK" --keep-checkpoints "$KEEP_CHECKPOINTS")
+if [[ "$SHUFFLE" == true ]]; then
+    args+=(--shuffle)
+elif [[ "$SHUFFLE" == false ]]; then
+    args+=(--no-shuffle)
+else
+    printf '%s\n' 'SHUFFLE must be true or false' >&2
+    exit 2
+fi
 if [[ "$GRADIENT_CHECKPOINTING" == true ]]; then
     args+=(--gradient-checkpointing)
 elif [[ "$GRADIENT_CHECKPOINTING" == false ]]; then
