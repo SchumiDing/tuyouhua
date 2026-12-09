@@ -1,5 +1,6 @@
 import argparse
 import glob
+import json
 import math
 import os
 import re
@@ -8,22 +9,21 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / 'vendor'))
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'vendor'))
 import numpy as np
 import torch
 import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data import DataLoader, IterableDataset, get_worker_info
-from transformers import Qwen3Config, Qwen3ForCausalLM
+from transformers import AutoConfig, Qwen3Config, Qwen3ForCausalLM
 from liger_kernel.transformers import LigerFusedLinearCrossEntropyLoss
+from lr_scheduler.cosine import cosine_lr_factor
 
 DATA = '/inspire/qb-ilm2/project/convex-and-nonlinear-optimization/public/fineweb10B/fineweb_train_*.bin'
-OUT = Path(__file__).resolve().parent / 'checkpoints'
+OUT = ROOT / 'checkpoints'
 BATCH = 1024
-
-
-def cosine_lr_factor(step, cycle_steps):
-    return 0.1 + 0.45 * (1 + math.cos(math.pi * (step % cycle_steps) / (cycle_steps - 1)))
 
 
 class FusedQwen3(Qwen3ForCausalLM):
@@ -75,13 +75,13 @@ def cpu_copy(obj):
         return tuple(cpu_copy(v) for v in obj)
     return obj
 
-def save(state, path):
+def save(state, path, keep):
     tmp = path.with_suffix('.tmp')
     torch.save(state, tmp)
     os.replace(tmp, path)
     checkpoints = sorted((p for p in path.parent.glob('step_*.pt') if re.fullmatch(r'step_\d+\.pt', p.name)),
                          key=lambda p: int(p.stem[5:]))
-    for old in checkpoints[:-10]:
+    for old in checkpoints[:-keep]:
         old.unlink()
 
 
@@ -92,12 +92,29 @@ def main():
     p.add_argument('--adam-lr', type=float, default=3e-4)
     p.add_argument('--data', default=DATA, help='Training shard glob')
     p.add_argument('--output-dir', default=str(OUT))
+    p.add_argument('--model-config', default=str(ROOT / 'model'), help='Qwen3 model configuration directory')
+    p.add_argument('--lr-scheduler-config', default=str(ROOT / 'lr_scheduler' / 'cosine.json'))
     p.add_argument('--batch-size', type=int, default=BATCH, help='Global batch size')
     p.add_argument('--max-steps', type=int, default=None, help='Optional limit, e.g. for a smoke test')
     p.add_argument('--num-workers', type=int, default=16)
-    p.add_argument('--lr-cycle-steps', type=int, default=600, help='Steps in each cosine learning-rate cycle')
+    p.add_argument('--lr-cycle-steps', type=int, default=None, help='Override the scheduler configuration')
     p.add_argument('--gradient-checkpointing', action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument('--seed', type=int, default=42)
+    p.add_argument('--stop-loss', type=float, default=3.2)
+    p.add_argument('--stop-streak', type=int, default=5)
+    p.add_argument('--keep-checkpoints', type=int, default=10)
     args = p.parse_args()
+    with open(args.lr_scheduler_config, encoding='utf-8') as file:
+        lr_config = json.load(file)
+    if lr_config.get('type') != 'cosine':
+        raise ValueError('Only the cosine learning-rate scheduler is currently supported')
+    if args.lr_cycle_steps is None:
+        args.lr_cycle_steps = lr_config['cycle_steps']
+    min_lr_ratio = lr_config['min_lr_ratio']
+    if (not isinstance(args.lr_cycle_steps, int) or isinstance(args.lr_cycle_steps, bool)
+            or args.lr_cycle_steps < 2 or not isinstance(min_lr_ratio, (int, float))
+            or not 0 <= min_lr_ratio <= 1):
+        raise ValueError('Invalid cosine scheduler configuration')
     dist.init_process_group('nccl')
     rank, world = dist.get_rank(), dist.get_world_size()
     local_rank = int(os.environ['LOCAL_RANK'])
@@ -110,16 +127,16 @@ def main():
     if (args.seq_len <= 0 or args.batch_size <= 0
             or args.batch_size % world
             or args.num_workers < 0 or (args.max_steps is not None and args.max_steps <= 0)
-            or args.lr_cycle_steps < 2):
+            or not math.isfinite(args.stop_loss) or args.stop_loss <= 0
+            or args.stop_streak <= 0 or args.keep_checkpoints <= 0):
         raise ValueError('batch size must be positive and divisible by world size; other sizes must be positive')
     local_batch = args.batch_size // world
-    torch.manual_seed(42)
+    torch.manual_seed(args.seed)
     # Qwen3-0.6B architecture, with GPT-2's 50,257-token vocabulary.
-    config = Qwen3Config(vocab_size=50257, hidden_size=1024, intermediate_size=3072,
-                         num_hidden_layers=28, num_attention_heads=16, num_key_value_heads=8,
-                         head_dim=128, max_position_embeddings=32768, tie_word_embeddings=True,
-                         bos_token_id=50256, eos_token_id=50256, use_cache=False,
-                         attn_implementation='flash_attention_3')
+    config = AutoConfig.from_pretrained(args.model_config, local_files_only=True,
+                                        attn_implementation='flash_attention_3')
+    if not isinstance(config, Qwen3Config):
+        raise ValueError('Only Qwen3 model configurations are currently supported')
     if args.seq_len > config.max_position_embeddings:
         raise ValueError('seq-len exceeds model context length')
     model = FusedQwen3(config).to(device)
@@ -137,7 +154,8 @@ def main():
         (muon if param.ndim == 2 and not name.startswith(('model.embed_tokens.', 'lm_head.')) else adam).append(param)
     optimizers = [torch.optim.Muon(muon, lr=args.muon_lr), torch.optim.AdamW(adam, lr=args.adam_lr)]
     dataset = FineWeb(rank, world, local_batch, args.seq_len, args.data)
-    schedulers = [torch.optim.lr_scheduler.LambdaLR(opt, lambda step: cosine_lr_factor(step, args.lr_cycle_steps))
+    schedulers = [torch.optim.lr_scheduler.LambdaLR(
+        opt, lambda step: cosine_lr_factor(step, args.lr_cycle_steps, min_lr_ratio))
                   for opt in optimizers]
     data = iter(DataLoader(dataset, batch_size=None, num_workers=args.num_workers, pin_memory=True))
     writer = ThreadPoolExecutor(max_workers=1) if rank == 0 else None
@@ -145,7 +163,7 @@ def main():
     out = Path(args.output_dir)
     if rank == 0:
         out.mkdir(parents=True, exist_ok=True)
-        print(f'global_batch={args.batch_size} lr_cycle_steps={args.lr_cycle_steps} lr_min_ratio=0.1 '
+        print(f'global_batch={args.batch_size} lr_cycle_steps={args.lr_cycle_steps} lr_min_ratio={min_lr_ratio} '
               f'gradient_checkpointing={str(args.gradient_checkpointing).lower()}', flush=True)
     step, streak = 0, 0
     train_start = time.monotonic()
@@ -167,23 +185,22 @@ def main():
             for scheduler in schedulers:
                 scheduler.step()
             step += 1
-            streak = streak + 1 if value < 3.2 else 0
-            if value > 3.2:
-                streak = 0
+            streak = streak + 1 if value < args.stop_loss else 0
             if rank == 0:
                 print(f'step={step} loss={value:.4f} elapsed={time.monotonic() - train_start:.2f}s '
                       f'muon_lr={lrs[0]:.12g} adam_lr={lrs[1]:.12g} '
                       f'gpu_peak_gib={torch.cuda.max_memory_reserved(device) / 2**30:.2f} '
-                      f'below_3.2={streak}/5', flush=True)
+                      f'below_{args.stop_loss}={streak}/{args.stop_streak}', flush=True)
                 if pending is not None:
                     pending.result()  # bound memory and surface write errors
                 state = cpu_copy({'step': step, 'loss': value, 'streak': streak,
                                   'config': config.to_dict(), 'model': model.module.state_dict(),
                                   'optimizers': [o.state_dict() for o in optimizers],
                                   'schedulers': [s.state_dict() for s in schedulers],
-                                  'lr_cycle_steps': args.lr_cycle_steps, 'args': vars(args)})
-                pending = writer.submit(save, state, out / f'step_{step:08d}.pt')
-            if streak >= 5 or (args.max_steps is not None and step >= args.max_steps):
+                                  'lr_scheduler_config': lr_config, 'lr_cycle_steps': args.lr_cycle_steps,
+                                  'args': vars(args)})
+                pending = writer.submit(save, state, out / f'step_{step:08d}.pt', args.keep_checkpoints)
+            if streak >= args.stop_streak or (args.max_steps is not None and step >= args.max_steps):
                 break
     finally:
         if writer is not None:
