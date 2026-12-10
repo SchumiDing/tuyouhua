@@ -41,19 +41,20 @@ def _embed(module, ids):
 
 
 def enable_fused_backbone(backbone):
+    from model import decoder_layers
     from transformers.models.qwen3.modeling_qwen3 import Qwen3Model
 
-    if type(backbone) is Qwen3Model:
+    if type(backbone) is Qwen3Model or (hasattr(backbone, 'decoder_layers') and not backbone.qwen35):
         norm_forward = _rmsnorm
     else:
         from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5TextModel
 
-        if type(backbone) is not Qwen3_5TextModel:
-            raise ValueError('The fused BF16 backbone requires standard Qwen3 or Qwen3.5 text')
+        if type(backbone) is not Qwen3_5TextModel and not getattr(backbone, 'qwen35', False):
+            raise ValueError('The fused BF16 backbone requires Qwen3 or Qwen3.5 text')
         norm_forward = _zero_centered_rmsnorm
     backbone.embed_tokens.forward = MethodType(_embed, backbone.embed_tokens)
     backbone.norm.forward = MethodType(norm_forward, backbone.norm)
-    for layer in backbone.layers:
+    for layer in decoder_layers(backbone):
         norms = [layer.input_layernorm, layer.post_attention_layernorm]
         if hasattr(layer, 'self_attn'):
             norms.extend((layer.self_attn.q_norm, layer.self_attn.k_norm))

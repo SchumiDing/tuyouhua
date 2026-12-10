@@ -113,7 +113,7 @@ def start_profile(ddp, args):
     import functools
     import torch
 
-    model = ddp.module
+    model = ddp.module if isinstance(ddp, torch.nn.parallel.DistributedDataParallel) else ddp
     cleanup = []
     original_body = model.model.forward
 
@@ -249,19 +249,19 @@ def instrument(source):
     replace("        while True:\n            step_start = time.monotonic()\n",
             "        while True:\n"
             "            if step + 1 == args.profile_step:\n"
-            "                profiler, profile_cleanup = _start_profile(model, args)\n"
+            "                profiler, profile_cleanup = _start_profile(train_model, args)\n"
             "            step_start = time.monotonic()\n")
     replace("            x, y = next(data)\n            x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)\n",
             "            with torch.profiler.record_function('profile.data_loading_and_transfer'):\n"
             "                x, y = next(data)\n"
             "                x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)\n")
     replace("            with torch.autocast('cuda', dtype=torch.bfloat16):\n"
-            "                loss = model(input_ids=x, labels=y)\n"
+            "                loss = train_model(input_ids=x, labels=y)\n"
             "                loss = loss * (local_valid * world / global_valid)\n"
             "            loss.backward()\n",
             "            with torch.profiler.record_function('profile.forward_and_loss'):\n"
             "                with torch.autocast('cuda', dtype=torch.bfloat16):\n"
-            "                    loss = model(input_ids=x, labels=y)\n"
+            "                    loss = train_model(input_ids=x, labels=y)\n"
             "                    loss = loss * (local_valid * world / global_valid)\n"
             "            with torch.profiler.record_function('profile.backward'):\n"
             "                loss.backward()\n")

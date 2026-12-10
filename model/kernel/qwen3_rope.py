@@ -75,8 +75,10 @@ def _attention35(self, hidden_states, position_embeddings, attention_mask, past_
 
 
 def enable_fused_rope(backbone):
+    from model import decoder_layers
+
     backbone.rotary_emb.forward = partial(_position_cache, backbone.rotary_emb.forward)
     attention_forward = _attention35 if backbone.config.model_type == 'qwen3_5_text' else _attention
-    for layer in backbone.layers:
+    for layer in decoder_layers(backbone):
         if hasattr(layer, 'self_attn'):
             layer.self_attn.forward = MethodType(attention_forward, layer.self_attn)

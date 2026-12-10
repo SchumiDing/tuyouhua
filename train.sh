@@ -7,7 +7,7 @@ LR_SCHEDULER_CONFIG="$ROOT/lr_scheduler/cosine.json"
 DATA='/inspire/qb-ilm2/project/convex-and-nonlinear-optimization/public/fineweb10B/fineweb_train_*.bin'
 OUTPUT_DIR="$ROOT/checkpoints"
 
-NPROC_PER_NODE=4
+NPROC_PER_NODE="${NPROC_PER_NODE:-4}"
 BATCH_SIZE=1024               # Global batch size across all GPUs.
 SEQ_LEN=1024
 NUM_WORKERS=8                 # DataLoader workers per GPU process.

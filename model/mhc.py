@@ -4,13 +4,14 @@ from transformers.masking_utils import create_causal_mask
 from transformers.modeling_layers import GradientCheckpointingLayer
 from transformers.modeling_outputs import BaseModelOutputWithPast
 
-from .kernel.mhc_ops import collapse, merge, project
+from .kernel.mhc_ops import collapse, merge, project, project_bf16
 
 
 class HyperConnection(GradientCheckpointingLayer):
-    def __init__(self, hidden_size, streams, iterations, eps=1e-6):
+    def __init__(self, hidden_size, streams, iterations, eps=1e-6, bf16_projection=False):
         super().__init__()
         self.streams, self.iterations, self.eps = streams, iterations, eps
+        self.project = project_bf16 if bf16_projection else project
         self.weight = nn.Parameter(torch.empty(2 * streams + streams * streams, streams * hidden_size))
         self.bias = nn.Parameter(torch.zeros(2 * streams + streams * streams))
         self.scale = nn.Parameter(torch.ones(3))
@@ -19,7 +20,7 @@ class HyperConnection(GradientCheckpointingLayer):
     def forward(self, residual):
         n, eps = self.streams, self.eps
         with torch.autocast(device_type=residual.device.type, enabled=False):
-            pre, post, mix = project(residual, self.weight, eps).split([n, n, n * n], -1)
+            pre, post, mix = self.project(residual, self.weight, eps).split([n, n, n * n], -1)
             pre_bias, post_bias, mix_bias = self.bias.float().split([n, n, n * n])
             pre = (pre * self.scale[0] + pre_bias).sigmoid() + eps
             post = 2 * (post * self.scale[1] + post_bias).sigmoid()
@@ -38,28 +39,29 @@ class HyperConnection(GradientCheckpointingLayer):
 
 
 class HyperHead(GradientCheckpointingLayer):
-    def __init__(self, hidden_size, streams, eps=1e-6):
+    def __init__(self, hidden_size, streams, eps=1e-6, bf16_projection=False):
         super().__init__()
         self.weight = nn.Parameter(torch.empty(streams, streams * hidden_size))
         self.bias = nn.Parameter(torch.zeros(streams))
         self.scale = nn.Parameter(torch.ones(()))
         self.eps = eps
+        self.project = project_bf16 if bf16_projection else project
         nn.init.normal_(self.weight, std=0.02)
 
     def forward(self, residual):
         with torch.autocast(device_type=residual.device.type, enabled=False):
-            pre = (project(residual, self.weight, self.eps) * self.scale + self.bias).sigmoid() + self.eps
+            pre = (self.project(residual, self.weight, self.eps) * self.scale + self.bias).sigmoid() + self.eps
             return collapse(pre, residual)
 
 
 class HyperBlock(GradientCheckpointingLayer):
-    def __init__(self, layer, hidden_size, streams, iterations, qwen35):
+    def __init__(self, layer, hidden_size, streams, iterations, qwen35, bf16_projection=False):
         super().__init__()
         self.layer = layer
         self.qwen35 = qwen35
         self.linear_attention = qwen35 and layer.block_type == 'linear_attention'
-        self.attention_hc = HyperConnection(hidden_size, streams, iterations)
-        self.mlp_hc = HyperConnection(hidden_size, streams, iterations)
+        self.attention_hc = HyperConnection(hidden_size, streams, iterations, bf16_projection=bf16_projection)
+        self.mlp_hc = HyperConnection(hidden_size, streams, iterations, bf16_projection=bf16_projection)
 
     def forward(self, residual, position_embeddings, position_ids, full_mask, linear_mask):
         x, post, mix = self.attention_hc(residual)
@@ -88,17 +90,27 @@ class HyperGroup(GradientCheckpointingLayer):
 
 
 class HyperBackbone(nn.Module):
-    def __init__(self, backbone, streams, iterations, group_size):
+    def __init__(self, backbone, streams, iterations, group_size, bf16_projection=False):
         super().__init__()
         self.config = backbone.config
         self.embed_tokens, self.rotary_emb, self.norm = backbone.embed_tokens, backbone.rotary_emb, backbone.norm
         self.streams = streams
         self.qwen35 = self.config.model_type == 'qwen3_5_text'
-        blocks = [HyperBlock(layer, self.config.hidden_size, streams, iterations, self.qwen35)
+        blocks = [HyperBlock(layer, self.config.hidden_size, streams, iterations, self.qwen35, bf16_projection)
                   for layer in backbone.layers]
         self.layers = nn.ModuleList(HyperGroup(blocks[i:i + group_size]) for i in range(0, len(blocks), group_size))
-        self.head = HyperHead(self.config.hidden_size, streams)
+        self.head = HyperHead(self.config.hidden_size, streams, bf16_projection=bf16_projection)
         self.gradient_checkpointing = False
+
+    def decoder_layers(self):
+        return tuple(block.layer for group in self.layers for block in group.layers)
+
+    def checkpoint_blocks_only(self):
+        for group in self.layers:
+            group.gradient_checkpointing = False
+            for block in group.layers:
+                block.attention_hc.gradient_checkpointing = False
+                block.mlp_hc.gradient_checkpointing = False
 
     def forward(self, input_ids=None, attention_mask=None, position_ids=None, past_key_values=None,
                 inputs_embeds=None, use_cache=False, **kwargs):
@@ -130,7 +142,7 @@ class HyperBackbone(nn.Module):
         return BaseModelOutputWithPast(last_hidden_state=self.norm(self.head(residual)))
 
 
-def add_mhc(model, streams=4, sinkhorn_iterations=20, checkpoint_group_size=4):
+def add_mhc(model, streams=4, sinkhorn_iterations=20, checkpoint_group_size=4, bf16_projection=False):
     if streams < 2 or sinkhorn_iterations < 1 or checkpoint_group_size < 1:
         raise ValueError('Invalid mHC configuration')
-    model.model = HyperBackbone(model.model, streams, sinkhorn_iterations, checkpoint_group_size)
+    model.model = HyperBackbone(model.model, streams, sinkhorn_iterations, checkpoint_group_size, bf16_projection)

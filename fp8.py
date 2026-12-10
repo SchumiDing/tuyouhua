@@ -142,6 +142,7 @@ def enable_fp8(model, loss_chunk_size=8192, backend='torchao', fused_loss=False)
                 layer.forward = MethodType(_block128_linear_forward, layer)
                 count += 1
         if backend != 'deepgemm-block128':
+            from model import decoder_layers
             from model.kernel.qwen3_bf16 import enable_fused_backbone
 
             enable_fused_backbone(model.model)
@@ -149,7 +150,7 @@ def enable_fp8(model, loss_chunk_size=8192, backend='torchao', fused_loss=False)
                 from model.kernel.qwen3_rope import enable_fused_rope
 
                 enable_fused_rope(model.model)
-            for layer in model.model.layers:
+            for layer in decoder_layers(model.model):
                 mlp = layer.mlp
                 if hasattr(layer, 'self_attn'):
                     attn = layer.self_attn

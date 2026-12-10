@@ -1,6 +1,12 @@
 from .qwen3 import build_qwen3
 
 
+def decoder_layers(backbone):
+    if hasattr(backbone, 'decoder_layers'):
+        return backbone.decoder_layers()
+    return backbone.layers
+
+
 def build_model(config):
     config = dict(config)
     model_type = config.get('model_type')

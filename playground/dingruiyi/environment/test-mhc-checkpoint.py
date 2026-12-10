@@ -37,16 +37,20 @@ for name in ('qwen3_mhc.json', 'qwen35_mhc.json'):
     checked.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
     assert all(m.gradient_checkpointing for m in checked.modules()
                if isinstance(m, (HyperGroup, HyperBlock, HyperConnection, HyperHead)))
+    block_checked = copy.deepcopy(model).train()
+    block_checked.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
+    block_checked.model.checkpoint_blocks_only()
     ids = torch.randint(0, 257, (2, 16))
     targets = torch.randint(0, 257, (2, 16))
     losses = []
-    for m in (model, checked):
+    for m in (model, checked, block_checked):
         hidden = m.model(input_ids=ids).last_hidden_state
         loss = F.cross_entropy(m.lm_head(hidden).reshape(-1, 257), targets.reshape(-1))
         loss.backward()
         losses.append(loss.detach())
-    torch.testing.assert_close(losses[0], losses[1], rtol=1e-6, atol=1e-6)
-    for (n, a), (n2, b) in zip(model.named_parameters(), checked.named_parameters()):
-        assert n == n2 and a.grad is not None and b.grad is not None, n
-        torch.testing.assert_close(a.grad, b.grad, rtol=3e-5, atol=3e-6, msg=lambda m: f'{name} {n}: {m}')
-    print(f'{name}: nested checkpoints match loss and gradients', flush=True)
+    for other, loss in zip((checked, block_checked), losses[1:]):
+        torch.testing.assert_close(losses[0], loss, rtol=1e-6, atol=1e-6)
+        for (n, a), (n2, b) in zip(model.named_parameters(), other.named_parameters()):
+            assert n == n2 and a.grad is not None and b.grad is not None, n
+            torch.testing.assert_close(a.grad, b.grad, rtol=3e-5, atol=3e-6, msg=lambda m: f'{name} {n}: {m}')
+    print(f'{name}: nested and block checkpoints match loss and gradients', flush=True)

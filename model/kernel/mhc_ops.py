@@ -82,3 +82,10 @@ _project_fullgraph_cuda = torch.compile(_project_fullgraph, fullgraph=True,
 
 def project_compiled(residual, weight, eps):
     return (_project_fullgraph_cuda if residual.is_cuda else _project_fullgraph)(residual, weight, eps)
+
+
+def project_bf16(residual, weight, eps):
+    flat = residual.flatten(-2)
+    squared_sum = (_square_sum_cuda if flat.is_cuda else _square_sum)(flat)
+    scale = torch.rsqrt(squared_sum / flat.shape[-1] + eps)
+    return F.linear(flat, weight.to(flat.dtype)).float() * scale

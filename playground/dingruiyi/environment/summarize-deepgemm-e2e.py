@@ -96,7 +96,7 @@ def classify(scopes, op, kernel):
     return 'other'
 
 
-def run_summary(directory):
+def run_summary(directory, step_count=5, warmup_steps=1):
     metadata = json.loads((directory / 'profile-metadata.json').read_text())
     pattern = re.compile(r'^step=(\d+) loss=(\S+).*?step_time=(\S+)s.*?gpu_peak_gib=(\S+)')
     steps = []
@@ -105,8 +105,9 @@ def run_summary(directory):
             step, loss, elapsed, peak = match.groups()
             steps.append({'step': int(step), 'loss': float(loss),
                           'seconds': float(elapsed), 'peak_reserved_gib': float(peak)})
-    assert [row['step'] for row in steps] == list(range(1, 6)), steps
-    steady = [row['seconds'] for row in steps if row['step'] not in (1, metadata['profile_step'])]
+    assert [row['step'] for row in steps] == list(range(1, step_count + 1)), steps
+    steady = [row['seconds'] for row in steps
+              if row['step'] > warmup_steps and row['step'] != metadata['profile_step']]
     median = statistics.median(steady)
     operators = json.loads((directory / 'operators.json').read_text())
     aten = sorted((r for r in operators if r['name'].startswith('aten::') and r['cpu_total_us'] > 0),
@@ -123,13 +124,16 @@ if __name__ == '__main__':
     parser.add_argument('--baseline', choices=('bf16_native', 'bf16_fused_backbone'), default='bf16_native')
     parser.add_argument('--baseline-root', type=Path)
     parser.add_argument('--target-speedup', type=float, default=1.5)
+    parser.add_argument('--steps', type=int, default=5)
+    parser.add_argument('--warmup-steps', type=int, default=1)
     args = parser.parse_args()
     root = args.root
     runs = ['fp8_native']
     baseline_root = args.baseline_root or root
     runs.extend(run for run in ('bf16_native', 'bf16_fused_backbone')
                 if run == args.baseline or (baseline_root / run / 'profile-metadata.json').is_file())
-    result = {run: run_summary((root if run == 'fp8_native' else baseline_root) / run) for run in runs}
+    result = {run: run_summary((root if run == 'fp8_native' else baseline_root) / run, args.steps, args.warmup_steps)
+              for run in runs}
     baseline_seconds = result[args.baseline]['median_seconds']
     result['baseline'] = args.baseline
     result['baseline_root'] = str(baseline_root)

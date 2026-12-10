@@ -72,6 +72,10 @@ def main():
     p.add_argument('--gradient-checkpointing', action=argparse.BooleanOptionalAction, default=True)
     p.add_argument('--uncheckpointed-tail-layers', type=int, default=0)
     p.add_argument('--mhc-checkpoint-group-size', type=int, default=None)
+    p.add_argument('--mhc-bf16-projection', action='store_true')
+    p.add_argument('--mhc-checkpoint-blocks-only', action='store_true')
+    p.add_argument('--single-gpu-no-ddp', action='store_true')
+    p.add_argument('--fused-adamw', action='store_true')
     p.add_argument('--fp8', action=argparse.BooleanOptionalAction, default=False)
     p.add_argument('--fused-backbone', action='store_true')
     p.add_argument('--fp8-fused-loss', action='store_true')
@@ -122,6 +126,14 @@ def main():
         if args.mhc_checkpoint_group_size < 1 or not model_config.get('mhc'):
             raise ValueError('mHC checkpoint group size requires an mHC model and must be positive')
         model_config['mhc']['checkpoint_group_size'] = args.mhc_checkpoint_group_size
+    if args.mhc_bf16_projection:
+        if not model_config.get('mhc'):
+            p.error('--mhc-bf16-projection requires an mHC model')
+        model_config['mhc']['bf16_projection'] = True
+    if args.mhc_checkpoint_blocks_only and not (model_config.get('mhc') and args.gradient_checkpointing):
+        p.error('--mhc-checkpoint-blocks-only requires an mHC model with gradient checkpointing')
+    if args.single_gpu_no_ddp and world != 1:
+        p.error('--single-gpu-no-ddp requires one training process')
     model_config['attn_implementation'] = 'flash_attention_3'
     model = build_model(model_config)
     config = model.config
@@ -144,7 +156,7 @@ def main():
         raise RuntimeError('FlashAttention-3 was not enabled')
     checkpoint_options = {'use_reentrant': False}
     if args.fp8_skip_checkpoint_transpose:
-        if (model_config.get('mhc') or
+        if ((model_config.get('mhc') and not args.mhc_checkpoint_blocks_only) or
                 not (args.gradient_checkpointing and args.fp8 and args.fp8_backend.startswith('deepgemm-block128'))):
             p.error('--fp8-skip-checkpoint-transpose requires standard DeepGEMM FP8 with gradient checkpointing')
         from model.kernel.fp8_block128_deepgemm import checkpoint_contexts
@@ -152,6 +164,8 @@ def main():
         checkpoint_options['context_fn'] = checkpoint_contexts
     if args.gradient_checkpointing:
         model.gradient_checkpointing_enable(gradient_checkpointing_kwargs=checkpoint_options)
+    if args.mhc_checkpoint_blocks_only:
+        model.model.checkpoint_blocks_only()
     if args.uncheckpointed_tail_layers:
         if (not args.gradient_checkpointing or model_config.get('mhc')
                 or not 0 < args.uncheckpointed_tail_layers < len(model.model.layers)):
@@ -160,13 +174,14 @@ def main():
             layer.gradient_checkpointing = False
     if model.is_gradient_checkpointing != args.gradient_checkpointing:
         raise RuntimeError('Unexpected gradient checkpointing state')
-    model = DDP(model, device_ids=[local_rank])
+    train_model = model if args.single_gpu_no_ddp else DDP(model, device_ids=[local_rank])
     if not hasattr(torch.optim, 'Muon'):
         raise RuntimeError('This script requires torch.optim.Muon; install a PyTorch version that provides it.')
     muon, adam = [], []
-    for name, param in model.module.named_parameters():
+    for name, param in model.named_parameters():
         (muon if param.ndim == 2 and not name.startswith(('model.embed_tokens.', 'lm_head.')) else adam).append(param)
-    optimizers = [torch.optim.Muon(muon, lr=args.muon_lr), torch.optim.AdamW(adam, lr=args.adam_lr)]
+    optimizers = [torch.optim.Muon(muon, lr=args.muon_lr),
+                  torch.optim.AdamW(adam, lr=args.adam_lr, fused=True if args.fused_adamw else None)]
     shuffle_dir = None
     if args.shuffle:
         paths = [tempfile.mkdtemp(prefix='fineweb-shuffle-', dir='/dev/shm') if rank == 0 else None]
@@ -190,14 +205,14 @@ def main():
     if rank == 0:
         out.mkdir(parents=True, exist_ok=True)
         if model_config.get('engram'):
-            print(f'engram={json.dumps(model.module.engram_summary, sort_keys=True)}', flush=True)
+            print(f'engram={json.dumps(model.engram_summary, sort_keys=True)}', flush=True)
         print(f'global_batch={args.batch_size} lr_cycle_steps={args.lr_cycle_steps} lr_min_ratio={min_lr_ratio} '
               f'shuffle={str(args.shuffle).lower()} workers_per_rank={args.num_workers} '
               f'train_tokens={dataset.total_tokens} samples_per_epoch={dataset.samples_per_epoch} '
               f'gradient_checkpointing={str(args.gradient_checkpointing).lower()} fp8={str(args.fp8).lower()}', flush=True)
         if args.fp8:
-            print(f'fp8_backend={args.fp8_backend} fp8_linears={model.module.fp8_linears} '
-                  f'fp8_skipped_linears={model.module.fp8_skipped_linears}', flush=True)
+            print(f'fp8_backend={args.fp8_backend} fp8_linears={model.fp8_linears} '
+                  f'fp8_skipped_linears={model.fp8_skipped_linears}', flush=True)
         if args.uncheckpointed_tail_layers:
             print(f'uncheckpointed_tail_layers={args.uncheckpointed_tail_layers}', flush=True)
     step, streak = 0, 0
@@ -213,7 +228,7 @@ def main():
             global_valid = local_valid.clone()
             dist.all_reduce(global_valid, op=dist.ReduceOp.SUM)
             with torch.autocast('cuda', dtype=torch.bfloat16):
-                loss = model(input_ids=x, labels=y)
+                loss = train_model(input_ids=x, labels=y)
                 loss = loss * (local_valid * world / global_valid)
             loss.backward()
             loss_mean = loss.detach().clone()
@@ -241,7 +256,7 @@ def main():
                     if pending is not None:
                         pending.result()  # bound memory and surface write errors
                     state = cpu_copy({'step': step, 'loss': value, 'streak': streak,
-                                      'config': config.to_dict(), 'model': model.module.state_dict(),
+                                      'config': config.to_dict(), 'model': model.state_dict(),
                                       'optimizers': [o.state_dict() for o in optimizers],
                                       'schedulers': [s.state_dict() for s in schedulers],
                                       'lr_scheduler_config': lr_config, 'lr_cycle_steps': args.lr_cycle_steps,
