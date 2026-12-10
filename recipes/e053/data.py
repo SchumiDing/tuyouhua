@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import torch
@@ -19,6 +20,41 @@ def _trigram_keys(tokens, rows):
     positions = np.flatnonzero(valid) + 2
     keys = ((ids[positions - 2] * 130363 + ids[positions - 1]) * 65537 + ids[positions]) % rows
     return np.stack((positions, keys), axis=1)
+
+
+class TrigramRoute(NamedTuple):
+    packed: torch.Tensor
+    sizes: tuple[int, ...]
+    send: tuple[int, ...]
+    recv: tuple[int, ...]
+
+
+def plan_trigram_route(tokens, rows, rank, *, coalesce=False):
+    """Reconstruct the same sorted requests and source-major owner layout on each rank."""
+    world = len(tokens)
+    local_rows = rows // world
+    bounds = np.arange(world + 1, dtype=np.int64) * local_rows
+    request_keys, offsets = [], []
+    for client, ids in enumerate(tokens):
+        pairs = _trigram_keys(ids, rows)
+        if client == rank:
+            positions = pairs[:, 0]
+            unique, inverse = np.unique(pairs[:, 1], return_inverse=True)
+        else:
+            unique = np.unique(pairs[:, 1])
+        request_keys.append(unique)
+        offsets.append(np.searchsorted(unique, bounds))
+    send = tuple(np.diff(offsets[rank]).tolist())
+    recv = tuple(int(end[rank + 1] - end[rank]) for end in offsets)
+    owner_keys = np.concatenate([
+        keys[end[rank]:end[rank + 1]] for keys, end in zip(request_keys, offsets)
+    ]) - rank * local_rows
+    arrays = [owner_keys, positions, inverse]
+    if coalesce:
+        owner_unique, owner_inverse = np.unique(owner_keys, return_inverse=True)
+        arrays.extend((owner_unique, owner_inverse))
+    sizes = tuple(int(x.size) for x in arrays)
+    return TrigramRoute(torch.from_numpy(np.concatenate(arrays)), sizes, send, recv)
 
 
 class _Documents:
@@ -55,13 +91,15 @@ class _Documents:
 
 
 class _Batches(IterableDataset):
-    def __init__(self, data, schedule, rank, world, steps, rows):
+    def __init__(self, data, schedule, rank, world, steps, rows, route=False, coalesce=False):
         self.paths = sorted(Path(data).glob("fineweb_train_*.bin"))
         self.schedule = schedule
         self.rank = rank
         self.world = world
         self.steps = steps
         self.rows = rows
+        self.route = route
+        self.coalesce = coalesce
 
     def __iter__(self):
         docs = _Documents(self.paths)
@@ -71,50 +109,83 @@ class _Batches(IterableDataset):
             max_seq_len = 896 if index < self.schedule.boundaries[1][0] else 2048
             cap = ((n // 100 + 64 + 127) // 128) * 128
             width = candidate_width(index, self.schedule)
-            packed, overflow = [], []
+            packed, overflow, all_tokens = [], [], []
             for original_micro in range(2):
                 pair = docs.pair(n, max_seq_len)
                 for original_rank, pieces in enumerate(pair):
-                    if (original_micro * 2 + original_rank) % self.world != self.rank:
+                    assigned = (original_micro * 2 + original_rank) % self.world == self.rank
+                    if not assigned and not self.route:
                         continue
-                    row = np.empty(n + 1 + cap, dtype=np.int32)
+                    row = np.empty(n + 1 + (cap if assigned else 0), dtype=np.int32)
                     pos = 0
                     cu = row[n + 1:]
-                    cu.fill(n)
-                    cu[0] = 0
+                    if assigned:
+                        cu.fill(n)
+                        cu[0] = 0
                     for doc, (first, end) in enumerate(pieces, 1):
                         size = end - first
                         row[pos:pos + size] = docs.tokens[first:end]
                         pos += size
-                        cu[doc] = min(pos, n)
+                        if assigned:
+                            cu[doc] = min(pos, n)
+                    if self.route:
+                        all_tokens.append(row[:n])
+                    if not assigned:
+                        continue
                     packed.append(row)
                     overflow.append(bool(width and np.count_nonzero(
                         np.bincount(row[1:n+1], minlength=50257)
                     ) > width))
             packed = np.stack(packed)
             trigram = None
-            if self.rows:
+            if self.route:
+                trigram = plan_trigram_route(all_tokens, self.rows, self.rank, coalesce=self.coalesce)
+            elif self.rows:
                 keys = [_trigram_keys(row[:n], self.rows) for row in packed]
                 trigram = torch.from_numpy(np.concatenate(keys)), [len(k) for k in keys]
             yield torch.from_numpy(packed), overflow, trigram
 
 
-def training_loader(data, schedule, rank, world, steps, device, *, rows=None):
-    dataset = _Batches(data, schedule, rank, world, steps, rows)
+def training_loader(data, schedule, rank, world, steps, device, *,
+                    rows=None, route=False, coalesce=False, async_transfer=False):
+    if route and (world != 4 or not rows or rows % world):
+        raise ValueError("Precomputed routing requires a four-way trigram table")
+    if async_transfer and not route:
+        raise ValueError("Async transfer requires precomputed routing")
+    dataset = _Batches(data, schedule, rank, world, steps, rows, route, coalesce)
     loader = iter(DataLoader(dataset, batch_size=None, pin_memory=True,
                              generator=torch.Generator().manual_seed(42)))
+    transfer_stream = torch.cuda.Stream(device=device) if async_transfer else None
+
+    def transfer(batch):
+        packed, overflow, trigram = batch
+        if isinstance(trigram, TrigramRoute):
+            trigram = trigram._replace(packed=trigram.packed.to(device, non_blocking=True))
+        elif trigram is not None:
+            keys, splits = trigram
+            keys = keys.to(device, non_blocking=True)
+            trigram = keys.split(splits)
+        return packed.to(device, non_blocking=True), overflow, trigram
 
     def read():
         with torch.cuda.device(device):
-            return next(loader, None)
+            batch = next(loader, None)
+            if batch is None or transfer_stream is None:
+                return batch
+            with torch.cuda.stream(transfer_stream):
+                gpu_batch = transfer(batch)
+                return gpu_batch, transfer_stream.record_event()
 
     with ThreadPoolExecutor(max_workers=1) as executor:
         work = executor.submit(read)
         while (batch := work.result()) is not None:
             work = executor.submit(read)
-            packed, overflow, trigram = batch
-            if trigram is not None:
-                keys, splits = trigram
-                keys = keys.to(device, non_blocking=True)
-                trigram = keys.split(splits)
-            yield packed.to(device, non_blocking=True), overflow, trigram
+            if transfer_stream is None:
+                yield transfer(batch)
+            else:
+                (packed, overflow, trigram), ready = batch
+                stream = torch.cuda.current_stream(device)
+                stream.wait_event(ready)
+                packed.record_stream(stream)
+                trigram.packed.record_stream(stream)
+                yield packed, overflow, trigram

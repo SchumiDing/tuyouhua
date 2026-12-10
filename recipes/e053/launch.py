@@ -30,8 +30,15 @@ def main():
                          help="use the upstream paths adapted to the selected rank count")
     backend.add_argument("--optimized", action="store_true",
                          help="enable the data and optimizer paths tuned on a single H200")
-    parser.add_argument("--overlap", choices=("none", "muon", "split", "backward", "full", "graph-split", "graph", "graph-muon"), default="none",
+    parser.add_argument("--overlap", choices=("none", "muon", "split", "backward", "full", "graph-split", "graph", "graph-muon",
+                                                  "banks", "streams", "streams-deferred", "banks-streams",
+                                                  "interleave", "banks-interleave"),
+                        default="none",
                         help="overlap NorMuon updates, backward reductions, or both")
+    parser.add_argument("--data-pipeline", choices=("default", "prefetch", "routed", "routed-gradients", "routed-async"),
+                        default="default", help="prefetch tokens or preplan four-rank trigram exchanges")
+    parser.add_argument("--async-metrics", action="store_true",
+                        help="stage loss transfers while preparing the next training step")
     parser.add_argument("--no-compile", action="store_true")
     parser.add_argument("--profile-step", type=int,
                         help="collect a CUDA profiler trace for one training step")
@@ -52,7 +59,11 @@ def main():
     ranks = options.gpus or int(env.get("NPROC_PER_NODE", "4"))
     if options.overlap != "none" and ranks != 4:
         parser.error("--overlap requires four ranks")
+    if options.data_pipeline in ("routed", "routed-gradients", "routed-async") and ranks != 4:
+        parser.error("routed data pipelines require four ranks")
     env["E053_OVERLAP"] = options.overlap
+    env["E053_DATA_PIPELINE"] = options.data_pipeline
+    env["E053_ASYNC_METRICS"] = str(int(options.async_metrics))
     baseline = options.baseline or (ranks > 1 and not options.optimized)
     env["E053_BASELINE"] = str(int(baseline))
     default_data = DEFAULT_DATA

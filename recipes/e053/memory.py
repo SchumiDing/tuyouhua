@@ -2,6 +2,7 @@
 
 import torch
 from torch import nn
+from torch.distributed.nn.functional import all_to_all_single
 from torch.nn import functional as F
 
 from model.e047.memory import RowRMS as ReferenceRowRMS
@@ -36,6 +37,36 @@ class LocalRows(nn.Module):
         positions, keys = pairs.unbind(dim=1)
         values = self._lookup(keys)
         return values.new_zeros(n, self.weight.shape[1]).index_copy_(0, positions, values)
+
+
+class _PlannedEmbedding(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, weight, owner_keys, unique, inverse):
+        ctx.shape = weight.shape
+        ctx.save_for_backward(unique, inverse)
+        return F.embedding(owner_keys, weight).to(torch.bfloat16)
+
+    @staticmethod
+    def backward(ctx, grad):
+        unique, inverse = ctx.saved_tensors
+        values = grad.float()
+        reduced = values.new_zeros(unique.numel(), values.size(1)).index_add_(0, inverse, values)
+        weight_grad = torch.sparse_coo_tensor(unique[None], reduced, ctx.shape, is_coalesced=True)
+        return weight_grad, None, None, None
+
+
+class RoutedRows(RowShard):
+    """Use CPU-planned row IDs and NCCL only for the values and their gradients."""
+
+    def prepacked(self, n, owner_keys, positions, inverse, send, recv, *gradient_route):
+        if gradient_route:
+            local = _PlannedEmbedding.apply(self.weight, owner_keys, *gradient_route)
+        else:
+            local = F.embedding(owner_keys, self.weight, sparse=True).to(torch.bfloat16)
+        fetched = all_to_all_single(
+            local.new_empty(sum(send), local.size(1)), local, send, recv, self.group,
+        )
+        return fetched.new_zeros(n, local.size(1)).index_copy_(0, positions, fetched[inverse])
 
 
 class RowRMS(ReferenceRowRMS):

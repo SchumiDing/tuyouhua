@@ -13,14 +13,18 @@ from model.e053.config import CONFIG, build_model
 import torch
 import torch.distributed as dist
 from .data import training_loader
-from .memory import LocalRows, RowRMS, RowShard
+from .memory import LocalRows, RoutedRows, RowRMS, RowShard
 from lr_scheduler.e053 import TRAINING_STAGES, candidate_width
 
 ROWS = CONFIG["trigram_rows"]
 DIM = CONFIG["trigram_dim"]
 VOCAB = CONFIG["vocab_size"]
 BASELINE = os.environ.get("E053_BASELINE", "0") == "1"
-PREFETCH = not BASELINE and os.environ.get("E053_PREFETCH", "1") == "1"
+DATA_PIPELINE = os.environ.get("E053_DATA_PIPELINE", "default")
+ASYNC_METRICS = os.environ.get("E053_ASYNC_METRICS", "0") == "1"
+ROUTED_TRIGRAMS = DATA_PIPELINE in ("routed", "routed-gradients", "routed-async")
+COALESCE_TRIGRAMS = DATA_PIPELINE in ("routed-gradients", "routed-async")
+PREFETCH = DATA_PIPELINE != "default" or (not BASELINE and os.environ.get("E053_PREFETCH", "1") == "1")
 PACKED_TRIGRAMS = PREFETCH and net.world_size == 1 and os.environ.get("E053_PACKED_TRIGRAM", "1") == "1"
 FUSED_ROWS = (
     not BASELINE and os.environ.get("E053_FUSED_ROWS", "1") == "1"
@@ -85,7 +89,8 @@ def make_model():
     if not BASELINE and net.world_size == 1:
         shard = LocalRows(ROWS, DIM, net.device, fused=FUSED_ROWS)
     else:
-        shard = RowShard(ROWS, DIM, dist.group.WORLD, net.device, 701)
+        shard_cls = RoutedRows if ROUTED_TRIGRAMS else RowShard
+        shard = shard_cls(ROWS, DIM, dist.group.WORLD, net.device, 701)
         with torch.no_grad():
             shard.weight.zero_()
     if os.environ.get("COMPILE", "1") == "1":
@@ -220,7 +225,8 @@ def main():
                 train_files=net.args.train_files, val_file=net.args.val_files,
                 setup_seconds=time.perf_counter()-setup, sample_cutoff_steps=int(schedule.scheduled_iterations*.50),
                 baseline=BASELINE, prefetch=PREFETCH, packed_trigram=PACKED_TRIGRAMS, fused_rows=FUSED_ROWS, batched_muon=net.BATCHED_MUON,
-                bucket_replicated=net.BUCKET_REPLICATED, overlap=net.OVERLAP,
+                bucket_replicated=net.BUCKET_REPLICATED, overlap=net.OVERLAP, data_pipeline=DATA_PIPELINE,
+                async_metrics=ASYNC_METRICS,
                 fp8_transpose=not BASELINE and os.environ.get("E053_TRANSPOSE") == "1",
                 fp8_mlp=net.mlp_linear is not None, fp8_attention=net.attn_linear is not torch.nn.functional.linear,
                 benchmark=args.benchmark, compiled=os.environ.get("COMPILE","1")=="1", flash_attention=int(os.environ.get("E051_FA","3")),
@@ -248,7 +254,9 @@ def main():
         (directory/'manifest.json').write_text(json.dumps(meta, indent=2))
     if PREFETCH:
         train_data = training_loader(net.args.data_path, schedule, net.rank, net.world_size, ending,
-                                     net.device, rows=ROWS if PACKED_TRIGRAMS else None)
+                                     net.device, rows=ROWS if PACKED_TRIGRAMS or ROUTED_TRIGRAMS else None,
+                                     route=ROUTED_TRIGRAMS, coalesce=COALESCE_TRIGRAMS,
+                                     async_transfer=DATA_PIPELINE == "routed-async")
     else:
         train_data = net.distributed_data_generator(
             net.args.train_files, TRAINING_STAGES[0].batch_size, 896,
@@ -264,6 +272,31 @@ def main():
     averaged = {}
     named = dict(model.named_parameters())
     sampler = HeadSampler(model.vocab_size, net.device, net.rank)
+    pending = None
+    if ASYNC_METRICS:
+        host_losses = [torch.empty((), dtype=torch.float32, pin_memory=True) for _ in range(2)]
+        metric_events = [torch.cuda.Event(enable_timing=True) for _ in range(2)]
+        first_event = torch.cuda.Event(enable_timing=True)
+        first_event.record()
+        previous_event = first_event
+
+    def emit(step, step_tokens, train_loss, elapsed, step_seconds):
+        if not math.isfinite(train_loss):
+            raise FloatingPointError((step - 1, train_loss))
+        timings.append(dict(step=step, seconds=step_seconds, loss=train_loss, tokens=step_tokens))
+        log(f'step:{step}/{ending} train_loss:{train_loss:.8f} train_tokens:{step_tokens} '
+            f'seconds:{elapsed:.4f} step_seconds:{step_seconds:.4f}')
+
+    def finish_pending():
+        nonlocal pending, previous_event
+        step, step_tokens, slot = pending
+        ready = metric_events[slot]
+        ready.synchronize()
+        emit(step, step_tokens, host_losses[slot].item(),
+             first_event.elapsed_time(ready) / 1000, previous_event.elapsed_time(ready) / 1000)
+        previous_event = ready
+        pending = None
+
     for index in range(ending):
         profiling = index + 1 == args.profile_step
         if profiling:
@@ -288,12 +321,22 @@ def main():
             # Candidates only affect training; both validation and replay use all active logits.
             width = candidate_width(index, schedule)
             candidates, labels = sampler.select(y, width, index, micro, overflow[micro] if PREFETCH else None)
-            phrase = shard.prepacked(n, row_keys[micro]) if PACKED_TRIGRAMS else trigram(shard, x, True)
+            if ROUTED_TRIGRAMS:
+                ids, positions, inverse, *gradient_route = row_keys.packed.split(row_keys.sizes)
+                phrase = shard.prepacked(n, ids, positions, inverse, row_keys.send, row_keys.recv, *gradient_route)
+            elif PACKED_TRIGRAMS:
+                phrase = shard.prepacked(n, row_keys[micro])
+            else:
+                phrase = trigram(shard, x, True)
             loss = model(x, labels, cu, bi, manager.get_forward_args(), phrase, candidates)
             (loss * net.grad_scale).backward()
             vals += loss.detach() / (net.grad_accum_steps * y.numel())
             tokens += y.numel() * net.world_size
-        manager.step_optimizers(index)
+        if pending is not None:
+            # The next forward/backward can be enqueued, but no later update can
+            # pass a nonfinite loss from the preceding step.
+            finish_pending()
+        manager.step_optimizers(index, profile=profiling)
         row_opt.step(.09 * schedule.get_lr(index))
         if index >= int(schedule.scheduled_iterations * .72) and (index+1)%4 == 0:
             if averaged:
@@ -302,20 +345,24 @@ def main():
                 averaged = {name:p.detach().float().clone() for name,p in named.items()}
         if net.world_size > 1:
             dist.all_reduce(vals, op=dist.ReduceOp.AVG)
-        train_loss = vals.item()
-        if not math.isfinite(train_loss):
-            raise FloatingPointError((index, train_loss))
         step = index + 1
+        if ASYNC_METRICS:
+            slot = index % 2
+            host_losses[slot].copy_(vals, non_blocking=True)
+            metric_events[slot].record()
+            pending = (step, tokens, slot)
+        else:
+            train_loss = vals.item()
         if profiling:
             profile.__exit__(None, None, None)
             profile.export_chrome_trace(str(directory / f"trace-step-{step}-rank-{net.rank}.json"))
-        now = time.perf_counter()
-        elapsed = now - start
-        step_seconds = now - previous
-        previous = now
-        timings.append(dict(step=step, seconds=step_seconds, loss=train_loss, tokens=tokens))
-        log(f'step:{step}/{ending} train_loss:{train_loss:.8f} train_tokens:{tokens} '
-            f'seconds:{elapsed:.4f} step_seconds:{step_seconds:.4f}')
+        if ASYNC_METRICS:
+            if step in checks or step == ending:
+                finish_pending()
+        else:
+            now = time.perf_counter()
+            emit(step, tokens, train_loss, now - start, now - previous)
+            previous = now
         if step not in checks:
             continue
         if step == schedule.total_steps:
@@ -349,6 +396,9 @@ def main():
         for name, original in originals.items():
             named[name].data = original
         previous = time.perf_counter()
+        if ASYNC_METRICS:
+            previous_event = torch.cuda.Event(enable_timing=True)
+            previous_event.record()
     if args.benchmark:
         import statistics
 

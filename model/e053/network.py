@@ -9,6 +9,7 @@ import math
 import threading
 import time
 import uuid
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from .config import CONFIG
@@ -61,13 +62,17 @@ OVERLAP = os.environ.get("E053_OVERLAP", "none")
 STAGED_BACKWARD = OVERLAP in ("split", "backward", "full")
 EARLY_REDUCE = OVERLAP in ("backward", "full")
 GRAPH_REDUCE = OVERLAP in ("graph", "graph-muon")
+BANK_REDUCE = OVERLAP in ("banks", "banks-streams", "banks-interleave")
+INTERLEAVE_UPDATES = OVERLAP in ("interleave", "banks-interleave")
+MUON_STREAMS = INTERLEAVE_UPDATES or OVERLAP in ("streams", "streams-deferred", "banks-streams")
+DEFER_MUON_GATHERS = INTERLEAVE_UPDATES or OVERLAP in ("streams-deferred", "banks-streams")
 WHOLE_GRAPH_SPLIT = GRAPH_REDUCE or OVERLAP == "graph-split"
 SPLIT_BANKS = STAGED_BACKWARD or WHOLE_GRAPH_SPLIT
-MUON_FIRST = OVERLAP in ("muon", "full", "graph-muon")
-if SPLIT_BANKS and world_size != 4:
-    raise ValueError("Overlapped backward requires four ranks and one microbatch per rank")
-if GRAPH_REDUCE:
-    from .overlap import ReduceSuffixGradients, bind, new_id
+MUON_FIRST = MUON_STREAMS or OVERLAP in ("muon", "full", "graph-muon")
+if (SPLIT_BANKS or BANK_REDUCE or MUON_STREAMS) and world_size != 4:
+    raise ValueError("Overlapped backward and optimizer streams require four ranks")
+if GRAPH_REDUCE or BANK_REDUCE:
+    from .overlap import ReduceProjectionGradients, ReduceSuffixGradients, bind, new_id
 BATCHED_MUON = os.environ.get("E053_BASELINE") != "1" and os.environ.get("E053_BATCHED_MUON", "1") == "1"
 BUCKET_REPLICATED = (
     world_size > 1 and os.environ.get("E053_BASELINE") != "1"
@@ -352,6 +357,8 @@ class NorMuonAndAdam:
         self._step_size_t = torch.tensor(0.0, dtype=torch.float32, device="cpu")
         self._eff_wd_t = torch.tensor(0.0, dtype=torch.float32, device="cpu")
         self._eff_lr_t = torch.tensor(0.0, dtype=torch.float32, device="cpu")
+        self._adam_wd_t = torch.empty_like(self._eff_wd_t) if MUON_STREAMS else self._eff_wd_t
+        self._muon_stream = torch.cuda.Stream(device=device) if MUON_STREAMS else None
         if BATCHED_MUON:
             self._momentum_t = torch.empty_like(self._eff_lr_t)
             self._momentum_delta_t = torch.empty_like(self._eff_lr_t)
@@ -497,9 +504,15 @@ class NorMuonAndAdam:
             self._launch_reduce(tail_param, tail_param.grad)
             self._ready_early.remove(tail_param)
 
-    @torch.no_grad()
     def launch_suffix_reductions(self, grad_attn, grad_mlp):
-        for label, grad in (("mlp_tail", grad_mlp), ("attn_tail", grad_attn)):
+        self._launch_projection_reductions(grad_attn, grad_mlp, "_tail")
+
+    def launch_bank_reductions(self, grad_attn, grad_mlp):
+        self._launch_projection_reductions(grad_attn, grad_mlp, "")
+
+    @torch.no_grad()
+    def _launch_projection_reductions(self, grad_attn, grad_mlp, suffix):
+        for label, grad in (("mlp" + suffix, grad_mlp), ("attn" + suffix, grad_attn)):
             param = self._param_by_label[label]
             if param in self._reduce_futures:
                 raise RuntimeError(f"Gradient reduction already launched for {label}")
@@ -644,7 +657,7 @@ class NorMuonAndAdam:
     # Unified optimizer step with explicit ordering
 
     @torch.no_grad()
-    def step(self, do_adam: bool = True):
+    def step(self, do_adam: bool = True, *, profile=False):
         """
         Combined optimizer step with explicit ordering.
 
@@ -691,6 +704,9 @@ class NorMuonAndAdam:
         # ===== Phase 2: Process updates in work_order =====
         gather_futures = []
         lm_head_gather_future = None
+        deferred = []
+        if self._muon_stream is not None:
+            self._muon_stream.wait_stream(torch.cuda.current_stream())
 
         for label in self.work_order:
             param = self._param_by_label[label]
@@ -698,24 +714,34 @@ class NorMuonAndAdam:
                 continue
 
             p_cfg = self.param_cfgs[param]
-            if p_cfg.optim == "adam" and not do_adam:
-                continue
-            # Wait for reduce
-            future, grad_chunk = self._reduce_futures[param]
-            if future is not None:
-                future.wait()
-            # Apply update based on optim type
-            if p_cfg.optim == "adam":
-                p_slice = self._adam_update(param, grad_chunk, p_cfg, rank)
-            else:
-                p_slice = self._normuon_update(param, grad_chunk, p_cfg, rank)
-            # Launch gather for sharded params
-            if p_cfg.comms == "sharded" and self.world_size > 1:
-                gather_fut = self._launch_gather(param, p_slice)
-                if label == "lm_head":
-                    lm_head_gather_future = gather_fut
-                else:
-                    gather_futures.append(gather_fut)
+            stream = self._muon_stream if p_cfg.optim == "normuon" else None
+            with torch.cuda.stream(stream) if stream is not None else nullcontext():
+                future, grad_chunk = self._reduce_futures[param]
+                if future is not None:
+                    future.wait()
+                if stream is not None:
+                    grad_chunk.record_stream(stream)
+                scope = torch.profiler.record_function(f"e053::{p_cfg.optim}") if profile else nullcontext()
+                with scope:
+                    if p_cfg.optim == "adam":
+                        p_slice = self._adam_update(param, grad_chunk, p_cfg, rank)
+                    else:
+                        p_slice = self._normuon_update(param, grad_chunk, p_cfg, rank)
+                if p_cfg.comms == "sharded" and self.world_size > 1:
+                    if stream is not None and DEFER_MUON_GATHERS:
+                        deferred.append((param, p_slice))
+                        continue
+                    gather_fut = self._launch_gather(param, p_slice)
+                    if label == "lm_head":
+                        lm_head_gather_future = gather_fut
+                    else:
+                        gather_futures.append(gather_fut)
+
+        if deferred:
+            # Adam gathers may now run while the Muon stream is still updating.
+            with torch.cuda.stream(self._muon_stream):
+                for param, p_slice in deferred:
+                    gather_futures.append(self._launch_gather(param, p_slice))
 
         # ===== Phase 3: Wait for gathers, sync embed if tied =====
         # Wait for lm_head gather first so we can copy to embed while other gathers complete
@@ -760,11 +786,11 @@ class NorMuonAndAdam:
 
         bias1, bias2 = 1 - beta1 ** t, 1 - beta2 ** t
         self._step_size_t.fill_(lr * (bias2 ** 0.5 / bias1))
-        self._eff_wd_t.fill_(lr * lr * p_cfg.weight_decay * p_cfg.wd_mul)
+        self._adam_wd_t.fill_(lr * lr * p_cfg.weight_decay * p_cfg.wd_mul)
 
         NorMuonAndAdam._adam_update_step(
             p_slice, grad_chunk, p_state["exp_avg"], p_state["exp_avg_sq"],
-            beta1, beta2, p_cfg.eps, self._step_size_t, self._eff_wd_t
+            beta1, beta2, p_cfg.eps, self._step_size_t, self._adam_wd_t
         )
 
         return p_slice
@@ -1256,7 +1282,7 @@ class GPT(nn.Module):
         self.scalars.label = 'scalars'
         if SPLIT_BANKS:
             self._split_projection_banks()
-        if GRAPH_REDUCE:
+        if GRAPH_REDUCE or BANK_REDUCE:
             self.overlap_id = new_id()
 
     def _split_projection_banks(self):
@@ -1285,8 +1311,12 @@ class GPT(nn.Module):
             x, context, skip = self._run_prefix(input_seq, seqlens, bigram_input_seq, schedule_cfg, phrase)
             return self._run_suffix(x, context, skip, seqlens, schedule_cfg, target_seq, candidates)
         x, context = self._prepare_blocks(input_seq, bigram_input_seq, phrase)
+        attn, mlp = self.attn_bank, self.mlp_bank
+        if self.training and BANK_REDUCE:
+            x, bigram, attn, mlp = ReduceProjectionGradients.apply(x, context[1], attn, mlp, self.overlap_id)
+            context = (x, bigram, *context[2:])
         x, _, x_backout = self._run_blocks(
-            x, context, None, seqlens, schedule_cfg, self.attn_bank, self.mlp_bank, 0, self.num_layers,
+            x, context, None, seqlens, schedule_cfg, attn, mlp, 0, self.num_layers,
         )
         return self._loss(x, x_backout, target_seq, schedule_cfg.mtp_weights, candidates)
 
@@ -1670,6 +1700,13 @@ class TrainingManager():
             self.work_order += ["attn_tail", "mlp_tail"]
         if MUON_FIRST:
             self.work_order = muon_labels + [label for label in self.work_order if label not in muon_labels]
+        scatter_order = list(self.param_table)
+        if INTERLEAVE_UPDATES:
+            # Make value Adam ready while attention and MLP updates run on the Muon stream.
+            reduce_first = ["value_embed", "attn", "mlp", "bigram_embed", "lm_head", "embed"]
+            scatter_order = reduce_first + [label for label in scatter_order if label not in reduce_first]
+            update_first = muon_labels + ["value_embed", "bigram_embed", "lm_head", "embed"]
+            self.work_order = update_first + [label for label in self.work_order if label not in update_first]
 
         adam_defaults = dict(
             lr=0.008,
@@ -1687,13 +1724,13 @@ class TrainingManager():
         self.optimizer = NorMuonAndAdam(
             model.named_parameters(),
             param_table=self.param_table,
-            scatter_order=list(self.param_table.keys()),  # Dict order defines scatter priority
+            scatter_order=scatter_order,
             work_order=self.work_order,
             adam_defaults=adam_defaults,
             normuon_defaults=normuon_defaults,
         )
 
-        if GRAPH_REDUCE:
+        if GRAPH_REDUCE or BANK_REDUCE:
             bind(model.overlap_id, self.optimizer)
 
         # Split embed from lm_head at 2/3 of training (on an odd step so Adam updates)
@@ -1747,7 +1784,7 @@ class TrainingManager():
         self.ws_long = new_ws_long
         self.mtp_weights = training_schedule.mtp_weights[step]
 
-    def step_optimizers(self, step: int):
+    def step_optimizers(self, step: int, *, profile=False):
         step_lr = training_schedule.get_lr(step)
         muon_momentum = get_muon_momentum(step, training_schedule.total_steps)
         do_adam = self._is_adam_step(step)
@@ -1759,7 +1796,7 @@ class TrainingManager():
                 p_cfg.momentum = muon_momentum
 
         # Step optimizer with do_adam flag
-        self.optimizer.step(do_adam=do_adam)
+        self.optimizer.step(do_adam=do_adam, profile=profile)
 
         # At split step: copy lm_head optimizer state to embed and mark as split
         if step == self.split_step:
