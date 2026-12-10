@@ -17,9 +17,9 @@
     "steps": 25,
     "recorded_steps": 25,
     "allocator": "expandable_segments:True",
-    "final_loss": 6.687747,
-    "median_step_time_s": 24.61575,
-    "peak_gib": 131.82
+    "final_loss": 6.710031,
+    "median_step_time_s": 10.21175,
+    "peak_gib": 128.7
   },
   {
     "run": "qwen35_mhc_bf16",
@@ -34,14 +34,14 @@
   },
   {
     "run": "qwen35_mhc_fp8",
-    "status": "failed",
-    "exit_code": 1,
-    "steps": 0,
-    "recorded_steps": 0,
+    "status": "success",
+    "exit_code": 0,
+    "steps": 25,
+    "recorded_steps": 25,
     "allocator": "expandable_segments:True",
-    "final_loss": null,
-    "median_step_time_s": null,
-    "peak_gib": null
+    "final_loss": 6.704851,
+    "median_step_time_s": 17.6566,
+    "peak_gib": 117.77
   },
   {
     "run": "qwen3_bf16",
@@ -56,14 +56,14 @@
   },
   {
     "run": "qwen3_fp8",
-    "status": "target_reached_stopped",
-    "exit_code": null,
+    "status": "success",
+    "exit_code": 0,
     "steps": 25,
-    "recorded_steps": 39,
-    "allocator": "default",
-    "final_loss": 7.02134,
-    "median_step_time_s": 27.77725,
-    "peak_gib": 126.18
+    "recorded_steps": 25,
+    "allocator": "expandable_segments:True",
+    "final_loss": 7.016758,
+    "median_step_time_s": 5.0081500000000005,
+    "peak_gib": 72.17
   },
   {
     "run": "qwen3_mhc_bf16",
@@ -83,8 +83,8 @@
     "steps": 25,
     "recorded_steps": 25,
     "allocator": "expandable_segments:True",
-    "final_loss": 6.831295,
-    "median_step_time_s": 38.08425,
-    "peak_gib": 122.01
+    "final_loss": 6.818712,
+    "median_step_time_s": 21.30035,
+    "peak_gib": 110.51
   }
 ]

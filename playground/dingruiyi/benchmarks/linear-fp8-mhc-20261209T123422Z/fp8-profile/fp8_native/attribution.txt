@@ -1,0 +1,58 @@
+profile.fp8.quantize kernel_sum_ms= 9099.45
+  2509.91 ms 4108 aten::copy_ void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorB
+  2499.87 ms 2808 aten::mul void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFun
+  1650.95 ms 2808 aten::clamp void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::launch_clamp_sc
+  807.58 ms 1496 aten::abs void at::native::vectorized_elementwise_kernel<8, at::native::AbsFunctor<c10::BFloat16>, std::array<
+  525.15 ms 1896 aten::copy_ void at::native::vectorized_elementwise_kernel<4, at::native::float8_copy_kernel_cuda(at::TensorIter
+  506.02 ms 1496 aten::max void at::native::reduce_kernel<512, 1, at::native::ReduceOp<c10::BFloat16, at::native::func_wrapper_
+  467.77 ms 912 aten::copy_ void at::native::vectorized_elementwise_kernel<4, at::native::float8_copy_kernel_cuda(at::TensorIter
+  82.78 ms 780 aten::copy_ void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_co
+  21.76 ms 780 aten::abs void at::native::vectorized_elementwise_kernel<4, at::native::AbsFunctor<float>, std::array<char*, 2
+  14.56 ms 780 aten::max void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::func_wrapper_t<float,
+  3.11 ms 2080 aten::copy_ void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorB
+  2.75 ms 2080 aten::clamp void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespace)::launch_clamp_sc
+profile.fp8.mm.forward kernel_sum_ms= 899.69
+  374.62 ms 280 aten::_scaled_mm nvjet_qqtst_256x128_128x4_1x2_h_bz_coopA_TNT
+  291.71 ms 112 aten::_scaled_mm nvjet_qqtst_192x192_128x4_2x1_v_bz_coopB_TNN
+  147.37 ms 1040 aten::copy_ Memcpy DtoD (Device -> Device)
+  83.99 ms 128 aten::_scaled_mm nvjet_qqtst_160x256_128x4_2x1_v_bz_coopA_TNN
+  1.43 ms 1040 aten::reciprocal void at::native::vectorized_elementwise_kernel<4, at::native::reciprocal_kernel_cuda(at::TensorItera
+  0.56 ms 520 aten::_scaled_mm Memset (Device)
+profile.fp8.mm.grad_input kernel_sum_ms= 435.99
+  281.56 ms 168 aten::_scaled_mm nvjet_qrtst_128x160_128x5_2x1_v_bz_coopA_algo2_TNT
+  92.72 ms 464 aten::copy_ Memcpy DtoD (Device -> Device)
+  37.41 ms 64 aten::_scaled_mm nvjet_qrtst_128x128_128x6_2x1_v_bz_coopA_algo2_TNT
+  23.42 ms 232 aten::copy_ void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::float8_co
+  0.64 ms 464 aten::reciprocal void at::native::vectorized_elementwise_kernel<4, at::native::reciprocal_kernel_cuda(at::TensorItera
+  0.23 ms 232 aten::_scaled_mm Memset (Device)
+profile.fp8.mm.grad_weight kernel_sum_ms= 6302.09
+  3663.5 ms 232 aten::copy_ void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::float8_co
+  2195.93 ms 232 aten::copy_ void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::float8_co
+  141.03 ms 464 aten::copy_ Memcpy DtoD (Device -> Device)
+  135.96 ms 56 aten::_scaled_mm nvjet_qrtst_96x128_128x7_1x2_h_bz_coopA_algo2_TNN
+  115.31 ms 120 aten::_scaled_mm nvjet_qrtst_128x128_128x6_2x1_v_bz_coopA_algo2_TNT
+  49.66 ms 56 aten::_scaled_mm nvjet_qrtst_128x64_128x8_1x2_h_bz_algo2_TNT
+  0.65 ms 464 aten::reciprocal void at::native::vectorized_elementwise_kernel<4, at::native::reciprocal_kernel_cuda(at::TensorItera
+  0.06 ms 64 aten::_scaled_mm Memset (Device)
+profile.fp8.mm.other kernel_sum_ms= 1453.83
+  966.82 ms 56 aten::copy_ void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::float8_co
+  308.02 ms 28 aten::copy_ void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::float8_co
+  77.17 ms 28 aten::_scaled_mm nvjet_qrtst_128x160_128x5_2x1_v_bz_coopA_algo2_TNT
+  65.93 ms 28 aten::_scaled_mm nvjet_qrtst_96x128_128x7_2x1_v_bz_coopA_algo2_TNN
+  35.72 ms 112 aten::copy_ Memcpy DtoD (Device -> Device)
+  0.16 ms 112 aten::reciprocal void at::native::vectorized_elementwise_kernel<4, at::native::reciprocal_kernel_cuda(at::TensorItera
+  0.03 ms 28 aten::_scaled_mm Memset (Device)
+profile.output_head.chunk kernel_sum_ms= 581.05
+  189.28 ms 128 aten::_log_softmax void at::native::(anonymous namespace)::cunn_SoftMaxForward<4, float, float, float, at::native::(ano
+  178.27 ms 128 aten::copy_ void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::direct_copy_kern
+  83.99 ms 128 aten::_scaled_mm nvjet_qqtst_160x256_128x4_2x1_v_bz_coopA_TNN
+  48.5 ms 128 aten::copy_ void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_co
+  22.08 ms 256 aten::mul void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFun
+  14.44 ms 256 aten::clamp void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::launch_clamp_sc
+  12.37 ms 128 aten::abs void at::native::vectorized_elementwise_kernel<4, at::native::AbsFunctor<float>, std::array<char*, 2
+  9.45 ms 256 aten::copy_ void at::native::vectorized_elementwise_kernel<4, at::native::float8_copy_kernel_cuda(at::TensorIter
+  7.22 ms 128 aten::max void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::func_wrapper_t<float,
+  3.77 ms 256 aten::copy_ Memcpy DtoD (Device -> Device)
+  3.0 ms 384 aten::copy_ void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorB
+  2.49 ms 128 aten::nll_loss_forward void at::native::(anonymous namespace)::nll_loss_forward_reduce_cuda_kernel_2d<float, float, long>(f
+Scopes can nest and GPU kernels can overlap; sums are not additive wall-clock time.

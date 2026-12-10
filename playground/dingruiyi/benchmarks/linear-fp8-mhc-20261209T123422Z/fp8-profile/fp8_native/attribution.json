@@ -1,0 +1,416 @@
+{
+  "profile.fp8.quantize": {
+    "kernel_sum_ms": 9099.446558999993,
+    "kernels": [
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>)",
+        "count": 4108,
+        "duration_ms": 2509.91220099999
+      },
+      {
+        "cpu_operator": "aten::mul",
+        "kernel": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+        "count": 2808,
+        "duration_ms": 2499.8661079999974
+      },
+      {
+        "cpu_operator": "aten::clamp",
+        "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::launch_clamp_scalar(at::TensorIteratorBase&, c10::Scalar, c10::Scalar, at::native::detail::ClampLimits)::{lambda()#1}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::(anonymous namespace)::launch_clamp_scalar(at::TensorIteratorBase&, c10::Scalar, c10::Scalar, at::native::detail::ClampLimits)::{lambda()#1}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)",
+        "count": 2808,
+        "duration_ms": 1650.9494650000022
+      },
+      {
+        "cpu_operator": "aten::abs",
+        "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::AbsFunctor<c10::BFloat16>, std::array<char*, 2ul> >(int, at::native::AbsFunctor<c10::BFloat16>, std::array<char*, 2ul>)",
+        "count": 1496,
+        "duration_ms": 807.5830930000002
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>)",
+        "count": 1896,
+        "duration_ms": 525.1548450000016
+      },
+      {
+        "cpu_operator": "aten::max",
+        "kernel": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<c10::BFloat16, at::native::func_wrapper_t<c10::BFloat16, at::native::MaxNanFunctor<c10::BFloat16> >, unsigned int, c10::BFloat16, 4, 4> >(at::native::ReduceOp<c10::BFloat16, at::native::func_wrapper_t<c10::BFloat16, at::native::MaxNanFunctor<c10::BFloat16> >, unsigned int, c10::BFloat16, 4, 4>)",
+        "count": 1496,
+        "duration_ms": 506.02296700000056
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#2}, std::array<char*, 2ul> >(int, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#2}, std::array<char*, 2ul>)",
+        "count": 912,
+        "duration_ms": 467.77189999999985
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+        "count": 780,
+        "duration_ms": 82.77961599999992
+      },
+      {
+        "cpu_operator": "aten::abs",
+        "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::AbsFunctor<float>, std::array<char*, 2ul> >(int, at::native::AbsFunctor<float>, std::array<char*, 2ul>)",
+        "count": 780,
+        "duration_ms": 21.75948600000002
+      },
+      {
+        "cpu_operator": "aten::max",
+        "kernel": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::MaxNanFunctor<float> >, unsigned int, float, 4, 4> >(at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::MaxNanFunctor<float> >, unsigned int, float, 4, 4>)",
+        "count": 780,
+        "duration_ms": 14.564433000000006
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#6}::operator()() const::{lambda(double)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#6}::operator()() const::{lambda(double)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>)",
+        "count": 2080,
+        "duration_ms": 3.1115010000000183
+      },
+      {
+        "cpu_operator": "aten::clamp",
+        "kernel": "void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespace)::launch_clamp_scalar(at::TensorIteratorBase&, c10::Scalar, c10::Scalar, at::native::detail::ClampLimits)::{lambda()#1}::operator()() const::{lambda()#6}::operator()() const::{lambda(double)#1}, std::array<char*, 2ul> >(int, at::native::(anonymous namespace)::launch_clamp_scalar(at::TensorIteratorBase&, c10::Scalar, c10::Scalar, at::native::detail::ClampLimits)::{lambda()#1}::operator()() const::{lambda()#6}::operator()() const::{lambda(double)#1}, std::array<char*, 2ul>)",
+        "count": 2080,
+        "duration_ms": 2.7495680000000178
+      },
+      {
+        "cpu_operator": "aten::reciprocal",
+        "kernel": "void at::native::vectorized_elementwise_kernel<2, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#1}::operator()() const::{lambda(double)#1}, std::array<char*, 2ul> >(int, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#1}::operator()() const::{lambda(double)#1}, std::array<char*, 2ul>)",
+        "count": 2080,
+        "duration_ms": 2.6795330000000086
+      },
+      {
+        "cpu_operator": "aten::max",
+        "kernel": "Memset (Device)",
+        "count": 2276,
+        "duration_ms": 2.4670369999999964
+      },
+      {
+        "cpu_operator": "aten::mul",
+        "kernel": "void at::native::vectorized_elementwise_kernel<2, at::native::AUnaryFunctor<double, double, double, at::native::binary_internal::MulFunctor<double> >, std::array<char*, 2ul> >(int, at::native::AUnaryFunctor<double, double, double, at::native::binary_internal::MulFunctor<double> >, std::array<char*, 2ul>)",
+        "count": 2080,
+        "duration_ms": 2.0748060000000197
+      }
+    ]
+  },
+  "profile.fp8.mm.forward": {
+    "kernel_sum_ms": 899.6876169999999,
+    "kernels": [
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "nvjet_qqtst_256x128_128x4_1x2_h_bz_coopA_TNT",
+        "count": 280,
+        "duration_ms": 374.62135900000004
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "nvjet_qqtst_192x192_128x4_2x1_v_bz_coopB_TNN",
+        "count": 112,
+        "duration_ms": 291.714281
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "Memcpy DtoD (Device -> Device)",
+        "count": 1040,
+        "duration_ms": 147.37435999999988
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "nvjet_qqtst_160x256_128x4_2x1_v_bz_coopA_TNN",
+        "count": 128,
+        "duration_ms": 83.98802099999997
+      },
+      {
+        "cpu_operator": "aten::reciprocal",
+        "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)",
+        "count": 1040,
+        "duration_ms": 1.434104999999994
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "Memset (Device)",
+        "count": 520,
+        "duration_ms": 0.5554910000000005
+      }
+    ]
+  },
+  "profile.fp8.mm.grad_input": {
+    "kernel_sum_ms": 435.993283,
+    "kernels": [
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "nvjet_qrtst_128x160_128x5_2x1_v_bz_coopA_algo2_TNT",
+        "count": 168,
+        "duration_ms": 281.56483999999995
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "Memcpy DtoD (Device -> Device)",
+        "count": 464,
+        "duration_ms": 92.72301400000002
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "nvjet_qrtst_128x128_128x6_2x1_v_bz_coopA_algo2_TNT",
+        "count": 64,
+        "duration_ms": 37.41447200000001
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e4m3fn)#1}>(at::TensorIteratorBase&, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e4m3fn)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e4m3fn)#1}>(at::TensorIteratorBase&, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e4m3fn)#1} const&)::{lambda(int)#1})",
+        "count": 232,
+        "duration_ms": 23.419760000000014
+      },
+      {
+        "cpu_operator": "aten::reciprocal",
+        "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)",
+        "count": 464,
+        "duration_ms": 0.6393900000000003
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "Memset (Device)",
+        "count": 232,
+        "duration_ms": 0.23180700000000032
+      }
+    ]
+  },
+  "profile.fp8.mm.grad_weight": {
+    "kernel_sum_ms": 6302.094299999999,
+    "kernels": [
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e5m2)#1}>(at::TensorIteratorBase&, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e5m2)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e5m2)#1}>(at::TensorIteratorBase&, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e5m2)#1} const&)::{lambda(int)#1})",
+        "count": 232,
+        "duration_ms": 3663.4981729999986
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e4m3fn)#1}>(at::TensorIteratorBase&, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e4m3fn)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e4m3fn)#1}>(at::TensorIteratorBase&, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e4m3fn)#1} const&)::{lambda(int)#1})",
+        "count": 232,
+        "duration_ms": 2195.9269580000005
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "Memcpy DtoD (Device -> Device)",
+        "count": 464,
+        "duration_ms": 141.02921999999998
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "nvjet_qrtst_96x128_128x7_1x2_h_bz_coopA_algo2_TNN",
+        "count": 56,
+        "duration_ms": 135.957932
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "nvjet_qrtst_128x128_128x6_2x1_v_bz_coopA_algo2_TNT",
+        "count": 120,
+        "duration_ms": 115.31156900000005
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "nvjet_qrtst_128x64_128x8_1x2_h_bz_algo2_TNT",
+        "count": 56,
+        "duration_ms": 49.66128300000001
+      },
+      {
+        "cpu_operator": "aten::reciprocal",
+        "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)",
+        "count": 464,
+        "duration_ms": 0.6535500000000003
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "Memset (Device)",
+        "count": 64,
+        "duration_ms": 0.055614999999999956
+      }
+    ]
+  },
+  "profile.fp8.mm.other": {
+    "kernel_sum_ms": 1453.8310030000005,
+    "kernels": [
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e4m3fn)#1}>(at::TensorIteratorBase&, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e4m3fn)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e4m3fn)#1}>(at::TensorIteratorBase&, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e4m3fn)#1} const&)::{lambda(int)#1})",
+        "count": 56,
+        "duration_ms": 966.8177740000003
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e5m2)#1}>(at::TensorIteratorBase&, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e5m2)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e5m2)#1}>(at::TensorIteratorBase&, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(c10::Float8_e5m2)#1} const&)::{lambda(int)#1})",
+        "count": 28,
+        "duration_ms": 308.01651400000003
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "nvjet_qrtst_128x160_128x5_2x1_v_bz_coopA_algo2_TNT",
+        "count": 28,
+        "duration_ms": 77.166591
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "nvjet_qrtst_96x128_128x7_2x1_v_bz_coopA_algo2_TNN",
+        "count": 28,
+        "duration_ms": 65.928041
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "Memcpy DtoD (Device -> Device)",
+        "count": 112,
+        "duration_ms": 35.71593700000001
+      },
+      {
+        "cpu_operator": "aten::reciprocal",
+        "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)",
+        "count": 112,
+        "duration_ms": 0.15683099999999997
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "Memset (Device)",
+        "count": 28,
+        "duration_ms": 0.029315000000000015
+      }
+    ]
+  },
+  "profile.output_head.chunk": {
+    "kernel_sum_ms": 581.050583,
+    "kernels": [
+      {
+        "cpu_operator": "aten::_log_softmax",
+        "kernel": "void at::native::(anonymous namespace)::cunn_SoftMaxForward<4, float, float, float, at::native::(anonymous namespace)::LogSoftMaxForwardEpilogue>(float*, float const*, int)",
+        "count": 128,
+        "duration_ms": 189.28370000000007
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+        "count": 128,
+        "duration_ms": 178.26695299999997
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "nvjet_qqtst_160x256_128x4_2x1_v_bz_coopA_TNN",
+        "count": 128,
+        "duration_ms": 83.98802099999997
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+        "count": 128,
+        "duration_ms": 48.499518999999985
+      },
+      {
+        "cpu_operator": "aten::mul",
+        "kernel": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+        "count": 256,
+        "duration_ms": 22.082173000000015
+      },
+      {
+        "cpu_operator": "aten::clamp",
+        "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::launch_clamp_scalar(at::TensorIteratorBase&, c10::Scalar, c10::Scalar, at::native::detail::ClampLimits)::{lambda()#1}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::(anonymous namespace)::launch_clamp_scalar(at::TensorIteratorBase&, c10::Scalar, c10::Scalar, at::native::detail::ClampLimits)::{lambda()#1}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)",
+        "count": 256,
+        "duration_ms": 14.437274999999998
+      },
+      {
+        "cpu_operator": "aten::abs",
+        "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::AbsFunctor<float>, std::array<char*, 2ul> >(int, at::native::AbsFunctor<float>, std::array<char*, 2ul>)",
+        "count": 128,
+        "duration_ms": 12.365944999999998
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::float8_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>)",
+        "count": 256,
+        "duration_ms": 9.448521999999997
+      },
+      {
+        "cpu_operator": "aten::max",
+        "kernel": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::MaxNanFunctor<float> >, unsigned int, float, 4, 4> >(at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::MaxNanFunctor<float> >, unsigned int, float, 4, 4>)",
+        "count": 128,
+        "duration_ms": 7.224385999999997
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "Memcpy DtoD (Device -> Device)",
+        "count": 256,
+        "duration_ms": 3.7715980000000013
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>)",
+        "count": 384,
+        "duration_ms": 3.001010000000002
+      },
+      {
+        "cpu_operator": "aten::nll_loss_forward",
+        "kernel": "void at::native::(anonymous namespace)::nll_loss_forward_reduce_cuda_kernel_2d<float, float, long>(float*, float*, float const*, long const*, float const*, bool, long, long, long, long)",
+        "count": 128,
+        "duration_ms": 2.4890669999999995
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>)",
+        "count": 128,
+        "duration_ms": 1.7838549999999997
+      },
+      {
+        "cpu_operator": "aten::max",
+        "kernel": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<c10::BFloat16, at::native::func_wrapper_t<c10::BFloat16, at::native::MaxNanFunctor<c10::BFloat16> >, unsigned int, c10::BFloat16, 4, 4> >(at::native::ReduceOp<c10::BFloat16, at::native::func_wrapper_t<c10::BFloat16, at::native::MaxNanFunctor<c10::BFloat16> >, unsigned int, c10::BFloat16, 4, 4>)",
+        "count": 128,
+        "duration_ms": 1.4035190000000015
+      },
+      {
+        "cpu_operator": "aten::abs",
+        "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::AbsFunctor<c10::BFloat16>, std::array<char*, 2ul> >(int, at::native::AbsFunctor<c10::BFloat16>, std::array<char*, 2ul>)",
+        "count": 128,
+        "duration_ms": 0.9304070000000008
+      },
+      {
+        "cpu_operator": "aten::copy_",
+        "kernel": "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#6}::operator()() const::{lambda(double)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#6}::operator()() const::{lambda(double)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>)",
+        "count": 256,
+        "duration_ms": 0.37398700000000007
+      },
+      {
+        "cpu_operator": "aten::reciprocal",
+        "kernel": "void at::native::vectorized_elementwise_kernel<4, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)",
+        "count": 256,
+        "duration_ms": 0.3520749999999994
+      },
+      {
+        "cpu_operator": "aten::clamp",
+        "kernel": "void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespace)::launch_clamp_scalar(at::TensorIteratorBase&, c10::Scalar, c10::Scalar, at::native::detail::ClampLimits)::{lambda()#1}::operator()() const::{lambda()#6}::operator()() const::{lambda(double)#1}, std::array<char*, 2ul> >(int, at::native::(anonymous namespace)::launch_clamp_scalar(at::TensorIteratorBase&, c10::Scalar, c10::Scalar, at::native::detail::ClampLimits)::{lambda()#1}::operator()() const::{lambda()#6}::operator()() const::{lambda(double)#1}, std::array<char*, 2ul>)",
+        "count": 256,
+        "duration_ms": 0.330647
+      },
+      {
+        "cpu_operator": "aten::reciprocal",
+        "kernel": "void at::native::vectorized_elementwise_kernel<2, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#1}::operator()() const::{lambda(double)#1}, std::array<char*, 2ul> >(int, at::native::reciprocal_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#1}::operator()() const::{lambda(double)#1}, std::array<char*, 2ul>)",
+        "count": 256,
+        "duration_ms": 0.3265929999999999
+      },
+      {
+        "cpu_operator": "aten::max",
+        "kernel": "Memset (Device)",
+        "count": 256,
+        "duration_ms": 0.2966770000000001
+      },
+      {
+        "cpu_operator": "aten::mul",
+        "kernel": "void at::native::vectorized_elementwise_kernel<2, at::native::AUnaryFunctor<double, double, double, at::native::binary_internal::MulFunctor<double> >, std::array<char*, 2ul> >(int, at::native::AUnaryFunctor<double, double, double, at::native::binary_internal::MulFunctor<double> >, std::array<char*, 2ul>)",
+        "count": 256,
+        "duration_ms": 0.24793299999999938
+      },
+      {
+        "cpu_operator": "aten::_scaled_mm",
+        "kernel": "Memset (Device)",
+        "count": 128,
+        "duration_ms": 0.14672099999999993
+      }
+    ]
+  }
+}

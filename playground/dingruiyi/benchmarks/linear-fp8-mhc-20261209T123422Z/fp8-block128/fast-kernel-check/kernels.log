@@ -1,0 +1,16 @@
+Warning: please use at least NVCC 12.9 for the best DeepGEMM performance
+deepgemm_block128=pass m=145 n=273 k=257 dtype=torch.bfloat16 rel_l2=0.00074
+deepgemm_block128=pass m=145 n=273 k=257 dtype=torch.float32 rel_l2=0.00013
+deepgemm_block128=pass m=256 n=512 k=640 dtype=torch.bfloat16 rel_l2=0.00071
+deepgemm_block128=pass m=256 n=512 k=640 dtype=torch.float32 rel_l2=0.00013
+deepgemm_linear_forward=pass rel_l2=0.00071
+deepgemm_linear_dx=pass rel_l2=0.00067
+deepgemm_linear_dw=pass rel_l2=0.00012
+deepgemm_swiglu_forward=pass rel_l2=0.00000
+deepgemm_swiglu_dx=pass rel_l2=0.00000
+deepgemm_swiglu_dw=pass rel_l2=0.00000
+flashinfer_rope_forward_backward=pass rotary_dim=128
+flashinfer_rope_forward_backward=pass rotary_dim=32
+qwen35_rmsnorm_forward_backward=pass gated=False
+Detected NVIDIA Hopper (sm90) with Triton 3.5.1. Triton 3.9.0 or newer is recommended for Hopper and Blackwell. Please consider upgrading Triton.
+qwen35_rmsnorm_forward_backward=pass gated=True

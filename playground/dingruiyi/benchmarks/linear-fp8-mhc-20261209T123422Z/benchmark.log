@@ -87,3 +87,13 @@ starting qwen35_mhc_bf16
 finished qwen35_mhc_bf16 exit_code=0
 starting qwen35_mhc_fp8
 qwen35_mhc_fp8 stopped at user request; automatic retries cancelled
+output=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/benchmarks/linear-fp8-mhc-20261209T123422Z batch=512 seq_len=1024 steps=25 workers=8 seed=42 checkpoints=disabled allocator=expandable_segments
+starting qwen3_fp8
+finished qwen3_fp8 exit_code=0
+starting qwen35_fp8
+finished qwen35_fp8 exit_code=0
+starting qwen3_mhc_fp8
+finished qwen3_mhc_fp8 exit_code=0
+starting qwen35_mhc_fp8
+finished qwen35_mhc_fp8 exit_code=0
+benchmark_finished

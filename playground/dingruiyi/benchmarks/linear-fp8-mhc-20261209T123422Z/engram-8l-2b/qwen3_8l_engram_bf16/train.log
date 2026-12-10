@@ -1,0 +1,29 @@
+[transformers] You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour
+engram={"embedding_dims": [128, 384], "seed": 42, "table_parameters": 1822163200, "table_rows": [3558911, 3558913], "target_parameters": 2000000000, "total_parameters": 1999999232}
+global_batch=512 lr_cycle_steps=300 lr_min_ratio=0.05 shuffle=true workers_per_rank=8 train_tokens=10255324043 samples_per_epoch=10014965 gradient_checkpointing=true fp8=false
+[transformers] Casting fp32 inputs back to torch.bfloat16 for flash-attn compatibility.
+step=1 loss=11.033400 elapsed=6.30s  step_time=6.3027s muon_lr=0.02 adam_lr=0.0003 gpu_peak_gib=111.54 below_3.2=0/26
+step=2 loss=10.304590 elapsed=11.01s  step_time=4.7059s muon_lr=0.019999475619 adam_lr=0.000299992134284 gpu_peak_gib=111.54 below_3.2=0/26
+step=3 loss=9.713173 elapsed=15.71s  step_time=4.7006s muon_lr=0.0199979025337 adam_lr=0.000299968538006 gpu_peak_gib=111.54 below_3.2=0/26
+step=4 loss=9.236530 elapsed=20.41s  step_time=4.7040s muon_lr=0.0199952809179 adam_lr=0.000299929213769 gpu_peak_gib=111.54 below_3.2=0/26
+step=5 loss=8.878347 elapsed=25.11s  step_time=4.6999s muon_lr=0.0199916110611 adam_lr=0.000299874165916 gpu_peak_gib=111.54 below_3.2=0/26
+step=6 loss=8.622207 elapsed=29.82s  step_time=4.7070s muon_lr=0.0199868933682 adam_lr=0.000299803400523 gpu_peak_gib=111.54 below_3.2=0/26
+step=7 loss=8.368250 elapsed=34.53s  step_time=4.7034s muon_lr=0.0199811283601 adam_lr=0.000299716925402 gpu_peak_gib=111.54 below_3.2=0/26
+step=8 loss=8.163518 elapsed=39.23s  step_time=4.7028s muon_lr=0.0199743166734 adam_lr=0.000299614750101 gpu_peak_gib=111.54 below_3.2=0/26
+step=9 loss=7.905149 elapsed=43.94s  step_time=4.7122s muon_lr=0.0199664590599 adam_lr=0.000299496885898 gpu_peak_gib=111.54 below_3.2=0/26
+step=10 loss=7.779245 elapsed=48.66s  step_time=4.7204s muon_lr=0.019957556387 adam_lr=0.000299363345806 gpu_peak_gib=111.54 below_3.2=0/26
+step=11 loss=7.662829 elapsed=53.38s  step_time=4.7211s muon_lr=0.0199476096377 adam_lr=0.000299214144566 gpu_peak_gib=111.54 below_3.2=0/26
+step=12 loss=7.558969 elapsed=58.10s  step_time=4.7130s muon_lr=0.01993661991 adam_lr=0.000299049298651 gpu_peak_gib=111.54 below_3.2=0/26
+step=13 loss=7.453583 elapsed=62.82s  step_time=4.7168s muon_lr=0.0199245884172 adam_lr=0.000298868826258 gpu_peak_gib=111.54 below_3.2=0/26
+step=14 loss=7.371916 elapsed=67.53s  step_time=4.7154s muon_lr=0.0199115164873 adam_lr=0.00029867274731 gpu_peak_gib=111.54 below_3.2=0/26
+step=15 loss=7.299136 elapsed=72.25s  step_time=4.7132s muon_lr=0.0198974055637 adam_lr=0.000298461083455 gpu_peak_gib=111.54 below_3.2=0/26
+step=16 loss=7.248053 elapsed=76.97s  step_time=4.7194s muon_lr=0.0198822572039 adam_lr=0.000298233858059 gpu_peak_gib=111.54 below_3.2=0/26
+step=17 loss=7.261724 elapsed=81.68s  step_time=4.7188s muon_lr=0.0198660730804 adam_lr=0.000297991096206 gpu_peak_gib=111.54 below_3.2=0/26
+step=18 loss=7.162652 elapsed=86.40s  step_time=4.7169s muon_lr=0.0198488549798 adam_lr=0.000297732824697 gpu_peak_gib=111.54 below_3.2=0/26
+step=19 loss=7.115345 elapsed=91.12s  step_time=4.7218s muon_lr=0.019830604803 adam_lr=0.000297459072044 gpu_peak_gib=111.54 below_3.2=0/26
+step=20 loss=7.083371 elapsed=95.85s  step_time=4.7217s muon_lr=0.0198113245645 adam_lr=0.000297169868468 gpu_peak_gib=111.54 below_3.2=0/26
+step=21 loss=7.056612 elapsed=100.58s  step_time=4.7281s muon_lr=0.0197910163931 adam_lr=0.000296865245896 gpu_peak_gib=111.54 below_3.2=0/26
+step=22 loss=6.971704 elapsed=105.30s  step_time=4.7202s muon_lr=0.0197696825305 adam_lr=0.000296545237957 gpu_peak_gib=111.54 below_3.2=0/26
+step=23 loss=6.969415 elapsed=110.02s  step_time=4.7267s muon_lr=0.0197473253319 adam_lr=0.000296209879979 gpu_peak_gib=111.54 below_3.2=0/26
+step=24 loss=6.921635 elapsed=114.75s  step_time=4.7258s muon_lr=0.0197239472655 adam_lr=0.000295859208983 gpu_peak_gib=111.54 below_3.2=0/26
+step=25 loss=6.901415 elapsed=119.47s  step_time=4.7241s muon_lr=0.0196995509122 adam_lr=0.000295493263683 gpu_peak_gib=111.54 below_3.2=0/26

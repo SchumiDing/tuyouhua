@@ -3,6 +3,15 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 BENCHMARK_DIR="${BENCHMARK_OUTPUT_DIR:-$(<"$ROOT/playground/dingruiyi/benchmarks/latest-model-benchmark.txt")}"
 PROFILE_DIR="${FP8_PROFILE_OUTPUT_DIR:-$BENCHMARK_DIR/fp8-profile}"
+FP8_PROFILE_BACKEND="${FP8_PROFILE_BACKEND:-torchao}"
+MODEL_CONFIG="${FP8_PROFILE_MODEL_CONFIG:-$ROOT/model/config.json}"
+if [[ -z "${FP8_PROFILE_OUTPUT_DIR:-}" ]]; then
+    case "$FP8_PROFILE_BACKEND" in
+        deepgemm-block128) PROFILE_DIR="$BENCHMARK_DIR/fp8-block128/e2e" ;;
+        deepgemm-block128-fused) PROFILE_DIR="$BENCHMARK_DIR/fp8-block128/e2e-fused" ;;
+        deepgemm-block128-fast) PROFILE_DIR="$BENCHMARK_DIR/fp8-block128/e2e-fast" ;;
+    esac
+fi
 mkdir -p "$PROFILE_DIR"
 write_status() {
     python3 - "$PROFILE_DIR/status.json" "$1" "${2:-}" <<'PY'
@@ -25,15 +34,25 @@ then
     exit 1
 fi
 source /opt/qwen-pretrain/activate.sh
-export PYTHONPATH='/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-mhc-fp8-cu128'
+RUNTIME='/inspire/hdd/global_user/260108540212/pretrain/runtime'
+export PYTHONPATH="$RUNTIME/qwen35-mhc-fp8-cu128"
+if [[ "$FP8_PROFILE_BACKEND" == deepgemm-block128* ]]; then
+    EXTRAS="$RUNTIME/qwen35-fp8-extras-cu128"
+    export PYTHONPATH="$EXTRAS/nvidia_cutlass_dsl/python_packages:$EXTRAS:$PYTHONPATH"
+    export DG_JIT_CACHE_DIR=/tmp/pretrain-deepgemm128
+fi
 export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 PYTORCH_ALLOC_CONF=expandable_segments:True
 unset PYTORCH_CUDA_ALLOC_CONF
 ulimit -c 0
 python "$ROOT/playground/dingruiyi/environment/profile-fp8-train.py" --check || { write_status instrumentation_invalid; exit 1; }
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader > "$PROFILE_DIR/gpu.txt"
-sha256sum "$ROOT/train.py" "$ROOT/fp8.py" "$ROOT/playground/dingruiyi/environment/profile-fp8-train.py" > "$PROFILE_DIR/source-sha256.txt"
+sha256sum "$ROOT/train.py" "$ROOT/fp8.py" "$ROOT/model/kernel/fp8_block128_deepgemm.py" \
+    "$ROOT/model/kernel/qwen3_bf16.py" "$ROOT/model/kernel/qwen3_rope.py" \
+    "$MODEL_CONFIG" "$ROOT/lr_scheduler/cosine.json" \
+    "$ROOT/playground/dingruiyi/environment/profile-fp8-train.py" > "$PROFILE_DIR/source-sha256.txt"
 failed=0
-for mode in fp8_native bf16_native; do
+IFS=, read -r -a modes <<< "${FP8_PROFILE_MODES:-fp8_native,bf16_native}"
+for mode in "${modes[@]}"; do
     run="$PROFILE_DIR/$mode"
     if [[ -f "$run/exit_code.txt" && $(<"$run/exit_code.txt") == 0 && -f "$run/operators.json" ]] && \
        [[ $(grep -c '^step=' "$run/train.log" || true) -ge 5 ]]; then
@@ -45,14 +64,17 @@ for mode in fp8_native bf16_native; do
     fi
     mkdir -p "$run"
     write_status running "$mode"
-    args=(--model-config "$ROOT/model/config.json" --lr-scheduler-config "$ROOT/lr_scheduler/cosine.json"
+    args=(--model-config "$MODEL_CONFIG" --lr-scheduler-config "$ROOT/lr_scheduler/cosine.json"
           --data '/inspire/qb-ilm2/project/convex-and-nonlinear-optimization/public/fineweb10B/fineweb_train_*.bin'
           --output-dir "$run/checkpoints" --batch-size 512 --seq-len 1024 --num-workers 8 --expected-shards 103
           --seed 42 --shuffle --gradient-checkpointing --max-steps 5 --stop-streak 6 --no-checkpoint
-          --step-timing --profile-step 4 --profile-output "$run" --fp8-loss-chunk-size 8192)
+          --step-timing --profile-step 4 --profile-output "$run"
+          --fp8-loss-chunk-size "${FP8_PROFILE_LOSS_CHUNK_SIZE:-8192}")
     case "$mode" in
-        fp8_native) args+=(--fp8) ;;
+        fp8_native) args+=(--fp8 --fp8-backend "$FP8_PROFILE_BACKEND") ;;
         bf16_native) args+=(--no-fp8) ;;
+        bf16_fused_backbone) args+=(--no-fp8 --fused-backbone) ;;
+        *) write_status invalid_mode "$mode"; exit 1 ;;
     esac
     torchrun --standalone --nnodes=1 --nproc-per-node=1 "$ROOT/playground/dingruiyi/environment/profile-fp8-train.py" "${args[@]}" \
         > "$run/train.log" 2>&1

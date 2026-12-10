@@ -1,0 +1,18 @@
+fp8_native steps= 5 median_s= 5.2089 loss= 9.033419
+  profile.data_loading_and_transfer cpu_inclusive_ms= 4.09 gpu_inclusive_ms= 0.24 count= 1
+  profile.forward_and_loss cpu_inclusive_ms= 453.51 gpu_inclusive_ms= 1242.46 count= 1
+  profile.model_body.forward cpu_inclusive_ms= 386.05 gpu_inclusive_ms= 967.17 count= 1
+  profile.fp8.quantize cpu_inclusive_ms= 887.95 gpu_inclusive_ms= 28.89 count= 1005
+  profile.fp8.body.forward cpu_inclusive_ms= 782.48 gpu_inclusive_ms= 0.0 count= 392
+  profile.fp8.mm.forward cpu_inclusive_ms= 497.44 gpu_inclusive_ms= 0.0 count= 520
+  profile.output_head.chunk cpu_inclusive_ms= 312.82 gpu_inclusive_ms= 463.17 count= 128
+  profile.fp8.head.forward cpu_inclusive_ms= 125.04 gpu_inclusive_ms= 0.0 count= 128
+  profile.backward cpu_inclusive_ms= 3932.23 gpu_inclusive_ms= 0.0 count= 1
+  profile.fp8.head.backward cpu_inclusive_ms= 221.87 gpu_inclusive_ms= 2.85 count= 64
+  profile.fp8.mm.grad_input cpu_inclusive_ms= 189.52 gpu_inclusive_ms= 0.0 count= 260
+  profile.fp8.weight_gradient_total cpu_inclusive_ms= 356.54 gpu_inclusive_ms= 4.79 count= 260
+  profile.fp8.mm.grad_weight cpu_inclusive_ms= 318.29 gpu_inclusive_ms= 3.43 count= 260
+  profile.fp8.body.backward cpu_inclusive_ms= 1725.51 gpu_inclusive_ms= 888.09 count= 196
+  profile.optimizer.Muon cpu_inclusive_ms= 121.36 gpu_inclusive_ms= 40.22 count= 1
+  profile.optimizer.AdamW cpu_inclusive_ms= 4.25 gpu_inclusive_ms= 1.16 count= 1
+Nested region totals overlap; GPU kernel duration sums may also overlap.

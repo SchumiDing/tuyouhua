@@ -1,0 +1,10 @@
+{
+  "profile_step": 4,
+  "profile_common_loss": false,
+  "fp8": true,
+  "fp8_backend": "deepgemm-block128",
+  "train_source_sha256": "5135a2ecc2adbfa00fee2173a5f7601edadb449bc6bc097085041f030e3bdc59",
+  "peak_allocated_bytes": 115703180800,
+  "peak_reserved_bytes": 125277569024,
+  "note": "Device times are kernel durations and may overlap; profile step is excluded from steady-state timing."
+}

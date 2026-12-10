@@ -1,0 +1,2 @@
+098a19998630032439821a6556a63ae9496011393dad221fa734bb710e64de16  /inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/fp8_block128_deepgemm.py
+ece9c039bbf4aa5160ff9e91ade6c2343cdacc34998fd640a6e4b55cf5dddae9  /inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/environment/test-fp8-deepgemm.py

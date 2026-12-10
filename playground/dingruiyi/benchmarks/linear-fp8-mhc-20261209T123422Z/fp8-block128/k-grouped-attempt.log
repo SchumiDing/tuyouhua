@@ -1,0 +1,27 @@
+Warning: please use at least NVCC 12.9 for the best DeepGEMM performance
+deepgemm_block128=pass m=145 n=273 k=257 dtype=torch.bfloat16 rel_l2=0.00074
+deepgemm_block128=pass m=145 n=273 k=257 dtype=torch.float32 rel_l2=0.00013
+deepgemm_block128=pass m=256 n=512 k=640 dtype=torch.bfloat16 rel_l2=0.00071
+deepgemm_block128=pass m=256 n=512 k=640 dtype=torch.float32 rel_l2=0.00013
+deepgemm_linear_forward=pass rel_l2=0.00071
+deepgemm_linear_dx=pass rel_l2=0.00067
+deepgemm_linear_dw=pass rel_l2=0.00012
+k_grouped_dw_unavailable: CUDA error: an illegal instruction was encountered
+Search for `cudaErrorIllegalInstruction' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+Traceback (most recent call last):
+  File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/environment/test-fp8-deepgemm.py", line 112, in <module>
+    a16 = torch.empty((m, k), dtype=torch.bfloat16, device='cuda').uniform_(-1, 1)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.AcceleratorError: CUDA error: an illegal instruction was encountered
+Search for `cudaErrorIllegalInstruction' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+terminate called after throwing an instance of 'deep_gemm::DGException'
+  what():  Assertion error (csrc/apis/../jit_kernels/impls/../../jit/handle.hpp:93): error == CUDA_SUCCESS or error == CUDA_ERROR_DEINITIALIZED
+timeout: the monitored command dumped core

@@ -42,7 +42,8 @@ for run in sorted(path for path in root.iterdir() if path.is_dir()):
                         peak_gib=max((item['gpu_peak_gib'] for item in steps), default=None)))
 
 with (root / 'metrics.csv').open('w', newline='') as file:
-    writer = csv.DictWriter(file, fieldnames=['run', 'step', 'loss', 'elapsed_s', 'step_time_s', 'gpu_peak_gib'])
+    writer = csv.DictWriter(file, fieldnames=['run', 'step', 'loss', 'elapsed_s', 'step_time_s', 'gpu_peak_gib'],
+                            lineterminator='\n')
     writer.writeheader()
     writer.writerows(rows)
 (root / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')

@@ -7,7 +7,37 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from model.engram import EngramLookup
+from model.engram import EngramLookup, EngramPackedLookup
+
+
+if '--presets-only' in sys.argv:
+    import json
+
+    from model import build_model
+
+    for name in ('qwen3', 'qwen35'):
+        config = json.loads((ROOT / f'model/{name}_8l_engram2b.json').read_text())
+        with torch.device('meta'):
+            model = build_model(config)
+        summary = model.engram_summary
+        assert len(model.model.layers) == 8
+        assert 1_999_900_000 < summary['total_parameters'] <= 2_000_000_000, summary
+        assert model.model.engram['lookup'].dims == (128, 384)
+        assert model.lm_head.weight is model.model.embed_tokens.weight
+        print(name, json.dumps(summary, sort_keys=True), flush=True)
+        tiny = dict(config, num_hidden_layers=4, hidden_size=128, intermediate_size=256,
+                    vocab_size=128, bos_token_id=127, eos_token_id=127, num_attention_heads=4,
+                    num_key_value_heads=2, attn_implementation='eager')
+        if name == 'qwen35':  # The installed linear-attention convolution requires CUDA.
+            tiny['layer_types'] = ['full_attention'] * tiny['num_hidden_layers']
+        tiny['engram'] = dict(config['engram'], target_parameters=10_000_000)
+        model = build_model(tiny)
+        ids = torch.tensor([[1, 9, 3, 9]])
+        model(input_ids=ids, labels=ids).loss.backward()
+        gradient = model.model.engram['lookup'].weight.grad
+        assert torch.isfinite(gradient).all() and gradient.count_nonzero()
+        print(f'{name}_engram_model_backward=pass', flush=True)
+    sys.exit()
 
 
 def check(device):
@@ -54,7 +84,20 @@ def check(device):
 
 
 cpu, ids, expected = check('cpu')
+packed = EngramPackedLookup(65536, (128, 384), 0, 42, 0.02)
+packed_mask = torch.tensor([[1, 0, 1, 1], [1, 1, 1, 0]])
+packed_expected = packed(ids, packed_mask)
+assert packed_expected.shape == (2, 4, 512)
+assert packed.weight.numel() <= 65536 and packed.weight.numel() > 60000
+assert torch.count_nonzero(packed_expected[~packed_mask.bool()]) == 0
+packed_expected.square().sum().backward()
 if torch.cuda.is_available():
+    packed_cuda = copy.deepcopy(packed).cuda()
+    packed_cuda.zero_grad(set_to_none=True)
+    actual = packed_cuda(ids.cuda(), packed_mask.cuda())
+    torch.testing.assert_close(packed_expected, actual.cpu())
+    actual.square().sum().backward()
+    torch.testing.assert_close(packed.weight.grad, packed_cuda.weight.grad.cpu())
     _, _, _ = check('cuda')
     gpu = copy.deepcopy(cpu).cuda()
     gpu.zero_grad(set_to_none=True)

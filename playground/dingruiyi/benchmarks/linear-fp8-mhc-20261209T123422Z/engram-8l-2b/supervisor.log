@@ -1,0 +1,7 @@
+2026-12-09T16:50:32Z waiting_for_fp8_comparison
+2026-12-09T17:12:08Z validating_lookup
+2026-12-09T17:12:17Z running qwen3
+2026-12-09T17:14:45Z finished qwen3 exit_code=0
+2026-12-09T17:14:45Z running qwen35
+2026-12-09T17:17:14Z finished qwen35 exit_code=0
+2026-12-09T17:17:16Z completed

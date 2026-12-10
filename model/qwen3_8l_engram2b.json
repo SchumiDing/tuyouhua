@@ -1,0 +1,23 @@
+{
+  "model_type": "qwen3",
+  "vocab_size": 50257,
+  "hidden_size": 1024,
+  "intermediate_size": 3072,
+  "num_hidden_layers": 8,
+  "num_attention_heads": 16,
+  "num_key_value_heads": 8,
+  "head_dim": 128,
+  "max_position_embeddings": 32768,
+  "tie_word_embeddings": true,
+  "bos_token_id": 50256,
+  "eos_token_id": 50256,
+  "use_cache": false,
+  "engram": {
+    "target_parameters": 2000000000,
+    "embedding_dims": [
+      128,
+      384
+    ],
+    "seed": 42
+  }
+}

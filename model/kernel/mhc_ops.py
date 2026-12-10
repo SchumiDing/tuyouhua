@@ -1,5 +1,6 @@
 """Memory-efficient stream mixing for mHC; CUDA compilation uses no CUDA Graphs."""
 import torch
+import torch.nn.functional as F
 
 
 def _collapse(pre, residual):
@@ -44,7 +45,6 @@ _normalize_cuda = torch.compile(_normalize, fullgraph=True, options={'triton.cud
 
 
 def project(residual, weight, eps):
-    import torch.nn.functional as F
     streams, hidden = residual.shape[-2:]
     squared_sum = None
     for i in range(streams):
@@ -59,3 +59,26 @@ def project(residual, weight, eps):
         part = F.linear(normalized, weight[:, i * hidden:(i + 1) * hidden].float())
         projected = part if projected is None else projected + part
     return projected
+
+
+def _project_fullgraph(residual, weight, eps):
+    streams, hidden = residual.shape[-2:]
+    squared_sum = None
+    for i in range(streams):
+        square = _square_sum(residual[..., i, :])
+        squared_sum = square if squared_sum is None else squared_sum + square
+    scale = torch.rsqrt(squared_sum / (streams * hidden) + eps)
+    projected = None
+    for i in range(streams):
+        normalized = _normalize(residual[..., i, :], scale)
+        part = F.linear(normalized, weight[:, i * hidden:(i + 1) * hidden].float())
+        projected = part if projected is None else projected + part
+    return projected
+
+
+_project_fullgraph_cuda = torch.compile(_project_fullgraph, fullgraph=True,
+                                        options={'triton.cudagraphs': False})
+
+
+def project_compiled(residual, weight, eps):
+    return (_project_fullgraph_cuda if residual.is_cuda else _project_fullgraph)(residual, weight, eps)

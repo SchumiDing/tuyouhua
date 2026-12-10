@@ -163,3 +163,57 @@ class _FusedLookup(torch.autograd.Function):
 
 def lookup(ids, mask, token_map, sizes, offsets, multipliers, pad_id, weight):
     return _FusedLookup.apply(ids, mask, token_map, sizes, offsets, multipliers, pad_id, weight)
+
+
+@triton.jit
+def _packed_lookup(ids, mask, sizes, offsets, multipliers, pad_id, weight, features,
+                   B: tl.constexpr, T: tl.constexpr, H: tl.constexpr,
+                   IS0: tl.constexpr, IS1: tl.constexpr, MS0: tl.constexpr, MS1: tl.constexpr,
+                   HAS_MASK: tl.constexpr, HAS_MAP: tl.constexpr, MAP_SIZE: tl.constexpr,
+                   D2: tl.constexpr, D3: tl.constexpr, SPLIT: tl.constexpr, BACKWARD: tl.constexpr,
+                   BLOCK_R: tl.constexpr, BLOCK_D: tl.constexpr):
+    rows = tl.program_id(0) * BLOCK_R + tl.arange(0, BLOCK_R)
+    dims = tl.program_id(1) * BLOCK_D + tl.arange(0, BLOCK_D)
+    bucket, _, active, valid = _bucket(ids, mask, ids, sizes, offsets, multipliers, pad_id,
+                                       rows, B, T, H, IS0, IS1, MS0, MS1, HAS_MASK, HAS_MAP, MAP_SIZE)
+    trigram = rows % 2 == 1
+    width = tl.where(trigram, D3, D2)
+    weight_index = bucket * width + tl.where(trigram, SPLIT, 0)
+    feature_index = (rows // 2).to(tl.int64) * (D2 + D3) + tl.where(trigram, D2, 0)
+    exists = dims[None, :] < width[:, None]
+    valid = valid[:, None] & exists
+    if BACKWARD:
+        gradient = tl.load(features + feature_index[:, None] + dims[None, :], mask=valid, other=0)
+        tl.atomic_add(weight + weight_index[:, None] + dims[None, :], gradient, mask=valid, sem='relaxed')
+    else:
+        value = tl.load(weight + weight_index[:, None] + dims[None, :], mask=valid, other=0)
+        tl.store(features + feature_index[:, None] + dims[None, :], value, mask=active[:, None] & exists)
+
+
+class _PackedLookup(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, ids, mask, sizes, offsets, multipliers, pad_id, weight, dims, split):
+        args = _arguments(ids, mask, None, sizes)
+        mask = mask if mask is not None else ids
+        output = weight.new_empty((*ids.shape, sum(dims)))
+        ctx.save_for_backward(ids, mask, sizes, offsets, multipliers, pad_id)
+        ctx.args = args | dict(D2=dims[0], D3=dims[1], SPLIT=split, BLOCK_R=8, BLOCK_D=128)
+        ctx.grid = (triton.cdiv(ids.numel() * 2, 8), triton.cdiv(max(dims), 128))
+        ctx.weight_shape, ctx.weight_dtype = weight.shape, weight.dtype
+        if ids.numel():
+            _packed_lookup[ctx.grid](ids, mask, sizes, offsets, multipliers, pad_id, weight, output,
+                                     **ctx.args, BACKWARD=False)
+        return output
+
+    @staticmethod
+    def backward(ctx, grad):
+        ids, mask, sizes, offsets, multipliers, pad_id = ctx.saved_tensors
+        weight_grad = torch.zeros(ctx.weight_shape, device=ids.device, dtype=torch.float32)
+        if ids.numel():
+            _packed_lookup[ctx.grid](ids, mask, sizes, offsets, multipliers, pad_id,
+                                     weight_grad, grad.contiguous(), **ctx.args, BACKWARD=True)
+        return None, None, None, None, None, None, weight_grad.to(ctx.weight_dtype), None, None
+
+
+def packed_lookup(ids, mask, sizes, offsets, multipliers, pad_id, weight, dims, split):
+    return _PackedLookup.apply(ids, mask, sizes, offsets, multipliers, pad_id, weight, dims, split)

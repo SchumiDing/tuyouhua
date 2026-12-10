@@ -1,0 +1,491 @@
+{
+  "fp8_native": {
+    "steps": 5,
+    "final_loss": 8.792429,
+    "steady_median_seconds": 6.1406,
+    "regions": {
+      "profile.data_loading_and_transfer": {
+        "count": 1,
+        "cpu_inclusive_ms": 2.912397,
+        "gpu_inclusive_ms": 0.236163
+      },
+      "profile.forward_and_loss": {
+        "count": 1,
+        "cpu_inclusive_ms": 575.2544340000001,
+        "gpu_inclusive_ms": 1618.9896339999982
+      },
+      "profile.model_body.forward": {
+        "count": 1,
+        "cpu_inclusive_ms": 158.480399,
+        "gpu_inclusive_ms": 1251.699087999996
+      },
+      "profile.fp8.quantize": {
+        "count": 871,
+        "cpu_inclusive_ms": 826.660566999996,
+        "gpu_inclusive_ms": 13.90177599999978
+      },
+      "profile.fp8.body.forward": {
+        "count": 324,
+        "cpu_inclusive_ms": 316.3578759999978,
+        "gpu_inclusive_ms": 0.7044519999998156
+      },
+      "profile.fp8.mm.forward": {
+        "count": 452,
+        "cpu_inclusive_ms": 324.6202919999994,
+        "gpu_inclusive_ms": 0.7044519999998156
+      },
+      "profile.output_head.chunk": {
+        "count": 128,
+        "cpu_inclusive_ms": 646.0469570000008,
+        "gpu_inclusive_ms": 578.386665999996
+      },
+      "profile.fp8.head.forward": {
+        "count": 128,
+        "cpu_inclusive_ms": 252.92289499999998,
+        "gpu_inclusive_ms": 0.0
+      },
+      "profile.backward": {
+        "count": 1,
+        "cpu_inclusive_ms": 4678.1487910000005,
+        "gpu_inclusive_ms": 0.001535999999847263
+      },
+      "profile.fp8.head.backward": {
+        "count": 64,
+        "cpu_inclusive_ms": 243.32900300000037,
+        "gpu_inclusive_ms": 2.841913000000408
+      },
+      "profile.fp8.mm.grad_input": {
+        "count": 226,
+        "cpu_inclusive_ms": 323.9132500000009,
+        "gpu_inclusive_ms": 0.0
+      },
+      "profile.fp8.weight_gradient_total": {
+        "count": 226,
+        "cpu_inclusive_ms": 305.11316900000173,
+        "gpu_inclusive_ms": 3.382145000004908
+      },
+      "profile.fp8.mm.grad_weight": {
+        "count": 226,
+        "cpu_inclusive_ms": 297.7667780000024,
+        "gpu_inclusive_ms": 3.382145000004908
+      },
+      "profile.fp8.body.backward": {
+        "count": 162,
+        "cpu_inclusive_ms": 2165.439010999999,
+        "gpu_inclusive_ms": 1200.3312490000094
+      },
+      "profile.optimizer.Muon": {
+        "count": 1,
+        "cpu_inclusive_ms": 110.57130399999954,
+        "gpu_inclusive_ms": 39.631515000063
+      },
+      "profile.optimizer.AdamW": {
+        "count": 1,
+        "cpu_inclusive_ms": 4.2015570000000295,
+        "gpu_inclusive_ms": 1.2214840000011027
+      }
+    },
+    "top_device_operators": [
+      {
+        "name": "_BlockLinearBackward",
+        "count": 226,
+        "cpu_total_us": 2412793.8859999976,
+        "cpu_self_us": 4025.8719999981113,
+        "device_total_us": 2765463.834000008,
+        "device_self_us": 1562290.6719999984
+      },
+      {
+        "name": "DistributedDataParallel.forward",
+        "count": 1,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 1495103.1269999999,
+        "device_self_us": 1495103.1269999999
+      },
+      {
+        "name": "_BlockLinear",
+        "count": 452,
+        "cpu_total_us": 587809.7810000009,
+        "cpu_self_us": 18447.21900000379,
+        "device_total_us": 1215014.314999998,
+        "device_self_us": 1214309.8629999983
+      },
+      {
+        "name": "ChunkGatedDeltaRuleFunctionBackward",
+        "count": 18,
+        "cpu_total_us": 283541.63900000136,
+        "cpu_self_us": 18020.396999998484,
+        "device_total_us": 607634.2930000057,
+        "device_self_us": 607634.2930000057
+      },
+      {
+        "name": "aten::copy_",
+        "count": 1086,
+        "cpu_total_us": 1074092.3069999956,
+        "cpu_self_us": 7536.5839999843665,
+        "device_total_us": 613828.9719999896,
+        "device_self_us": 560782.9379999897
+      },
+      {
+        "name": "ChunkGatedDeltaRuleFunction",
+        "count": 36,
+        "cpu_total_us": 588880.9249999996,
+        "cpu_self_us": 31118.080000000584,
+        "device_total_us": 826929.755000002,
+        "device_self_us": 550989.2870000023
+      },
+      {
+        "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1} const&)::{lambda(int)#1})",
+        "count": 810,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 506668.7009999959,
+        "device_self_us": 506668.7009999959
+      },
+      {
+        "name": "DaoAILab::_causal_conv1d_bwd_cpp",
+        "count": 18,
+        "cpu_total_us": 5494.621999999508,
+        "cpu_self_us": 1466.949000000488,
+        "device_total_us": 321051.3930000006,
+        "device_self_us": 321051.3930000006
+      },
+      {
+        "name": "void causal_conv1d_channellast_bwd_kernel<Causal_conv1d_channellast_bwd_kernel_traits<128, 4, 128, true, true, c10::BFloat16, float>, false, false, false>(ConvParamsBwd)",
+        "count": 18,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 321051.3930000006,
+        "device_self_us": 321051.3930000006
+      },
+      {
+        "name": "chunk_gated_delta_rule_bwd_kernel_wy_dqkg",
+        "count": 18,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 273804.64800000284,
+        "device_self_us": 273804.64800000284
+      },
+      {
+        "name": "void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 5632u, 1024u, 1u, 256u, 128u, 128u, 128u, 3u, 2u, 128u, 256u, 2u, true, 132u, (deep_gemm::GemmType)0, deep_gemm::EpilogueIdentity>(float*, int*, unsigned int, unsigned int, unsigned int, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st)",
+        "count": 48,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 242331.04700000054,
+        "device_self_us": 242331.04700000054
+      },
+      {
+        "name": "kernel_cutlass__quantize_vector_tensorptrbf16_gmem_align16_o_524288563256321_tensorptrf8E4M3FN_gmem_align16_o_524288281628161_tensorptrf8E4M3FN_gmem_align16_o_28165242885242881_tensorptrf_0",
+        "count": 48,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 241194.52600000292,
+        "device_self_us": 241194.52600000292
+      },
+      {
+        "name": "void deep_gemm::sm90_fp8_gemm_1d1d_impl<0u, 1024u, 524288u, 1u, 128u, 136u, 128u, 3u, 128u, 256u, 2u, false, 128u, (deep_gemm::GemmType)0, float>(__nv_fp8_e4m3*, __nv_fp8_e4m3*, int*, CUtensorMap_st*, unsigned int, unsigned int, unsigned int, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st)",
+        "count": 42,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 231950.99500000244,
+        "device_self_us": 231950.99500000244
+      },
+      {
+        "name": "chunk_gated_delta_rule_fwd_kernel_h_blockdim64",
+        "count": 54,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 197456.50800000288,
+        "device_self_us": 197456.50800000288
+      },
+      {
+        "name": "aten::_log_softmax",
+        "count": 128,
+        "cpu_total_us": 126137.95600000053,
+        "cpu_self_us": 2308.2060000007623,
+        "device_total_us": 249441.892,
+        "device_self_us": 190046.40400000033
+      },
+      {
+        "name": "void at::native::(anonymous namespace)::cunn_SoftMaxForward<4, float, float, float, at::native::(anonymous namespace)::LogSoftMaxForwardEpilogue>(float*, float const*, int)",
+        "count": 128,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 190046.40400000033,
+        "device_self_us": 190046.40400000033
+      },
+      {
+        "name": "void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 6144u, 1024u, 1u, 256u, 128u, 128u, 128u, 3u, 2u, 128u, 256u, 2u, true, 132u, (deep_gemm::GemmType)0, deep_gemm::EpilogueIdentity>(float*, int*, unsigned int, unsigned int, unsigned int, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st)",
+        "count": 36,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 189108.24599999707,
+        "device_self_us": 189108.24599999707
+      },
+      {
+        "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+        "count": 167,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 183677.16699999926,
+        "device_self_us": 183677.16699999926
+      },
+      {
+        "name": "void deep_gemm::sm90_fp8_gemm_1d1d_impl<0u, 1024u, 524288u, 1u, 128u, 120u, 128u, 4u, 128u, 256u, 2u, true, 132u, (deep_gemm::GemmType)0, float>(__nv_fp8_e4m3*, __nv_fp8_e4m3*, int*, CUtensorMap_st*, unsigned int, unsigned int, unsigned int, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st)",
+        "count": 24,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 176166.7049999982,
+        "device_self_us": 176166.7049999982
+      },
+      {
+        "name": "aten::cat",
+        "count": 79,
+        "cpu_total_us": 335039.186999999,
+        "cpu_self_us": 1885.4519999944614,
+        "device_total_us": 169919.58299999757,
+        "device_self_us": 169919.58299999757
+      },
+      {
+        "name": "chunk_fwd_kernel_o",
+        "count": 36,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 146612.15799999912,
+        "device_self_us": 146612.15799999912
+      },
+      {
+        "name": "DaoAILab::_causal_conv1d_fwd_cpp",
+        "count": 36,
+        "cpu_total_us": 5414.379999997487,
+        "cpu_self_us": 2655.0459999976574,
+        "device_total_us": 140216.71600000095,
+        "device_self_us": 140216.71600000095
+      },
+      {
+        "name": "void causal_conv1d_channellast_fwd_kernel<Causal_conv1d_channellast_fwd_kernel_traits<128, 4, 64, true, c10::BFloat16, float>, false>(ConvParamsBase)",
+        "count": 36,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 140216.71600000095,
+        "device_self_us": 140216.71600000095
+      },
+      {
+        "name": "void at::native::vectorized_elementwise_kernel<8, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul>)",
+        "count": 186,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 135474.50200000787,
+        "device_self_us": 135474.50200000787
+      },
+      {
+        "name": "chunk_gated_delta_rule_bwd_kernel_dhu_blockdim64",
+        "count": 18,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 126735.13199999975,
+        "device_self_us": 126735.13199999975
+      },
+      {
+        "name": "void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 1024u, 2048u, 1u, 256u, 128u, 128u, 128u, 3u, 1u, 128u, 256u, 2u, true, 132u, (deep_gemm::GemmType)0, deep_gemm::EpilogueIdentity>(float*, int*, unsigned int, unsigned int, unsigned int, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st)",
+        "count": 66,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 121954.65499999846,
+        "device_self_us": 121954.65499999846
+      },
+      {
+        "name": "kernel_cutlass__quantize_vector_tensorptrbf16_gmem_align16_o_524288102410241_tensorptrf8E4M3FN_gmem_align16_o_524288102410241_tensorptrf8E4M3FN_gmem_align16_o_10245242885242881_tensorptrf_0",
+        "count": 144,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 121178.23200000185,
+        "device_self_us": 121178.23200000185
+      },
+      {
+        "name": "chunk_gated_delta_rule_fwd_kernel_inter_solve",
+        "count": 36,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 118045.3080000006,
+        "device_self_us": 118045.3080000006
+      },
+      {
+        "name": "kernel_cutlass__quantize_vector_tensorptrbf16_gmem_align16_o_524288563256321_tensorptrf8E4M3FN_gmem_align16_o_524288563256321_tensorptrf8E4M3FN_gmem_align16_o_56325242885242881_tensorptrf_0",
+        "count": 24,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 114072.95400000131,
+        "device_self_us": 114072.95400000131
+      },
+      {
+        "name": "Command Buffer Full",
+        "count": 3063,
+        "cpu_total_us": 4590068.325000006,
+        "cpu_self_us": 4589111.626000014,
+        "device_total_us": 113251.58099999954,
+        "device_self_us": 113251.58099999954
+      },
+      {
+        "name": "void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 1024u, 2816u, 1u, 256u, 128u, 128u, 128u, 3u, 1u, 128u, 256u, 2u, true, 132u, (deep_gemm::GemmType)0, deep_gemm::EpilogueIdentity>(float*, int*, unsigned int, unsigned int, unsigned int, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st)",
+        "count": 48,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 112393.99999999991,
+        "device_self_us": 112393.99999999991
+      },
+      {
+        "name": "aten::_log_softmax_backward_data",
+        "count": 64,
+        "cpu_total_us": 49887.94599999848,
+        "cpu_self_us": 599.0019999981159,
+        "device_total_us": 111229.63500000047,
+        "device_self_us": 111229.63500000047
+      },
+      {
+        "name": "void at::native::(anonymous namespace)::cunn_SoftMaxBackward<4, float, float, float, at::native::(anonymous namespace)::LogSoftMaxBackwardEpilogue>(float*, float const*, float const*, long)",
+        "count": 64,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 111229.63500000047,
+        "device_self_us": 111229.63500000047
+      },
+      {
+        "name": "void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 1024u, 5632u, 1u, 256u, 128u, 128u, 128u, 3u, 2u, 128u, 256u, 2u, true, 132u, (deep_gemm::GemmType)0, deep_gemm::EpilogueIdentity>(float*, int*, unsigned int, unsigned int, unsigned int, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st)",
+        "count": 24,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 110632.3180000009,
+        "device_self_us": 110632.3180000009
+      },
+      {
+        "name": "kernel_cutlass__quantize_vector_tensorptrbf16_gmem_align16_o_524288204820481_tensorptrf8E4M3FN_gmem_align16_o_524288204820481_tensorptrf8E4M3FN_gmem_align16_o_20485242885242881_tensorptrf_0",
+        "count": 66,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 110567.97199999857,
+        "device_self_us": 110567.97199999857
+      },
+      {
+        "name": "Optimizer.step#Muon.step",
+        "count": 1,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 109587.99000000022,
+        "device_self_us": 109587.99000000022
+      },
+      {
+        "name": "flash_attn_3::bwd",
+        "count": 6,
+        "cpu_total_us": 74753.21400000039,
+        "cpu_self_us": 187.29499999876134,
+        "device_total_us": 106192.79799999995,
+        "device_self_us": 103440.4870000002
+      },
+      {
+        "name": "void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 2048u, 1024u, 1u, 256u, 128u, 128u, 128u, 3u, 2u, 128u, 256u, 2u, true, 132u, (deep_gemm::GemmType)0, deep_gemm::EpilogueIdentity>(float*, int*, unsigned int, unsigned int, unsigned int, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st)",
+        "count": 60,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 103236.96299999957,
+        "device_self_us": 103236.96299999957
+      },
+      {
+        "name": "void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 1024u, 6144u, 1u, 256u, 128u, 128u, 128u, 3u, 0u, 128u, 256u, 2u, true, 132u, (deep_gemm::GemmType)0, deep_gemm::EpilogueIdentity>(float*, int*, unsigned int, unsigned int, unsigned int, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st)",
+        "count": 18,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 96322.02600000007,
+        "device_self_us": 96322.02600000007
+      },
+      {
+        "name": "void deep_gemm::sm90_fp8_gemm_1d1d_impl<0u, 2816u, 524288u, 1u, 128u, 88u, 128u, 5u, 128u, 256u, 2u, true, 128u, (deep_gemm::GemmType)0, float>(__nv_fp8_e4m3*, __nv_fp8_e4m3*, int*, CUtensorMap_st*, unsigned int, unsigned int, unsigned int, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st)",
+        "count": 24,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 95734.88499999931,
+        "device_self_us": 95734.88499999931
+      },
+      {
+        "name": "kernel_cutlass__quantize_vector_tensorptrbf16_gmem_align16_o_524288614461441_tensorptrf8E4M3FN_gmem_align16_o_524288614461441_tensorptrf8E4M3FN_gmem_align16_o_61445242885242881_tensorptrf_0",
+        "count": 18,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 90108.28200000012,
+        "device_self_us": 90108.28200000012
+      },
+      {
+        "name": "void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 50304u, 1024u, 1u, 256u, 128u, 128u, 128u, 3u, 2u, 128u, 256u, 2u, true, 132u, (deep_gemm::GemmType)0, deep_gemm::EpilogueIdentity>(float*, int*, unsigned int, unsigned int, unsigned int, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st)",
+        "count": 128,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 87976.94100000011,
+        "device_self_us": 87976.94100000011
+      },
+      {
+        "name": "void transformer_engine::dgated_act_kernel<16, true, float, transformer_engine::Empty, &(float transformer_engine::silu<float, float>(float, transformer_engine::Empty const&)), &(float transformer_engine::dsilu<float, float>(float, transformer_engine::Empty const&)), __nv_bfloat16, __nv_bfloat16>(__nv_bfloat16 const*, __nv_bfloat16 const*, __nv_bfloat16*, float const*, float*, float*, unsigned long, unsigned long, transformer_engine::Empty, unsigned long)",
+        "count": 24,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 82640.0599999982,
+        "device_self_us": 82640.0599999982
+      },
+      {
+        "name": "void cutlass::device_kernel<flash::enable_sm90_or_later<flash::FlashAttnBwdSm90<flash::CollectiveMainloopBwdSm90<2, 2, 2, cute::tuple<cute::C<1>, cute::C<1>, cute::C<1> >, cute::tuple<cute::C<64>, cute::C<128>, cute::C<128> >, cutlass::bfloat16_t, float, cutlass::arch::Sm90, true, false, false, false, false, true, false, false, 2, 1, 2, 1, false>, flash::CollectiveEpilogueBwdGQA<cute::tuple<cute::C<64>, cute::C<128>, cute::C<128> >, float, cutlass::arch::Sm90, 256, false, false>, flash::SingleTileBwdLPTScheduler> > >(flash::enable_sm90_or_later<flash::FlashAttnBwdSm90<flash::CollectiveMainloopBwdSm90<2, 2, 2, cute::tuple<cute::C<1>, cute::C<1>, cute::C<1> >, cute::tuple<cute::C<64>, cute::C<128>, cute::C<128> >, cutlass::bfloat16_t, float, cutlass::arch::Sm90, true, false, false, false, false, true, false, false, 2, 1, 2, 1, false>, flash::CollectiveEpilogueBwdGQA<cute::tuple<cute::C<64>, cute::C<128>, cute::C<128> >, float, cutlass::arch::Sm90, 256, false, false>, flash::SingleTileBwdLPTScheduler> >::Params)",
+        "count": 6,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 77646.48600000003,
+        "device_self_us": 77646.48600000003
+      },
+      {
+        "name": "aten::add_",
+        "count": 472,
+        "cpu_total_us": 104013.3119999991,
+        "cpu_self_us": 2380.184000005247,
+        "device_total_us": 76546.25700001675,
+        "device_self_us": 76546.25700001675
+      },
+      {
+        "name": "chunk_gated_delta_rule_fwd_kernel_intra_sub_chunk",
+        "count": 36,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 75642.49899999922,
+        "device_self_us": 75642.49899999922
+      },
+      {
+        "name": "l2norm_fwd_kernel",
+        "count": 72,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 75331.26500000159,
+        "device_self_us": 75331.26500000159
+      },
+      {
+        "name": "_RMSNorm",
+        "count": 121,
+        "cpu_total_us": 96819.95199999973,
+        "cpu_self_us": 7746.294999998757,
+        "device_total_us": 103685.85299999933,
+        "device_self_us": 73665.7690000002
+      },
+      {
+        "name": "aten::add",
+        "count": 199,
+        "cpu_total_us": 112040.22700000169,
+        "cpu_self_us": 2963.554000000773,
+        "device_total_us": 71844.0400000025,
+        "device_self_us": 71790.72400000239
+      },
+      {
+        "name": "void deep_gemm::sm90_fp8_gemm_1d1d_impl<0u, 2048u, 524288u, 1u, 128u, 136u, 128u, 3u, 128u, 256u, 2u, false, 128u, (deep_gemm::GemmType)0, float>(__nv_fp8_e4m3*, __nv_fp8_e4m3*, int*, CUtensorMap_st*, unsigned int, unsigned int, unsigned int, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st, CUtensorMap_st)",
+        "count": 24,
+        "cpu_total_us": 0,
+        "cpu_self_us": 0,
+        "device_total_us": 70773.46499999985,
+        "device_self_us": 70773.46499999985
+      }
+    ]
+  }
+}

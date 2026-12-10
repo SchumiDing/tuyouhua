@@ -1,0 +1,129 @@
+[transformers] You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour
+global_batch=512 lr_cycle_steps=300 lr_min_ratio=0.05 shuffle=true workers_per_rank=8 train_tokens=10255324043 samples_per_epoch=10014965 gradient_checkpointing=true fp8=true
+fp8_backend=deepgemm-block128-fast fp8_linears=197 fp8_skipped_linears=[]
+Warning: please use at least NVCC 12.9 for the best DeepGEMM performance
+[rank0]: Traceback (most recent call last):
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/environment/profile-fp8-train.py", line 290, in <module>
+[rank0]:     exec(compile(source, str(ROOT / 'train.py'), 'exec'), namespace)
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/train.py", line 254, in <module>
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/train.py", line 198, in main
+[rank0]:     opt.step()
+[rank0]:                
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/parallel/distributed.py", line 1661, in forward
+[rank0]:     else self._run_ddp_forward(*inputs, **kwargs)
+[rank0]:          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/parallel/distributed.py", line 1487, in _run_ddp_forward
+[rank0]:     return self.module(*inputs, **kwargs)  # type: ignore[index]
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/fp8.py", line 45, in _block128_forward
+[rank0]:     hidden = model.model(input_ids=input_ids).last_hidden_state
+[rank0]:              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-mhc-fp8-cu128/transformers/utils/generic.py", line 1081, in wrapper
+[rank0]:     output = func(self, *args, **kwargs)
+[rank0]:              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-mhc-fp8-cu128/transformers/utils/output_capturing.py", line 287, in wrapper
+[rank0]:     outputs = func(self, *args, **kwargs)
+[rank0]:               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-mhc-fp8-cu128/transformers/models/qwen3/modeling_qwen3.py", line 405, in forward
+[rank0]:     hidden_states = decoder_layer(
+[rank0]:                     ^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-mhc-fp8-cu128/transformers/modeling_layers.py", line 110, in __call__
+[rank0]:     return self._gradient_checkpointing_func(partial(super().__call__, **kwargs), *args)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/_compile.py", line 53, in inner
+[rank0]:     return disable_fn(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/_dynamo/eval_frame.py", line 1044, in _fn
+[rank0]:     return fn(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/utils/checkpoint.py", line 503, in checkpoint
+[rank0]:     ret = function(*args, **kwargs)
+[rank0]:           ^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-mhc-fp8-cu128/transformers/models/qwen3/modeling_qwen3.py", line 313, in forward
+[rank0]:     hidden_states = self.mlp(hidden_states)
+[rank0]:                     ^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/fp8.py", line 100, in _block128_mlp
+[rank0]:     return swiglu_linear(gate_up, module.down_proj.weight)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/fp8_block128_deepgemm.py", line 252, in swiglu_linear
+[rank0]:     return _BlockLinear.apply(gate_up, weight, (quantize(weight), None, True))
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/autograd/function.py", line 581, in apply
+[rank0]:     return super().apply(*args, **kwargs)  # type: ignore[misc]
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/fp8_block128_deepgemm.py", line 216, in forward
+[rank0]:     result = _mm(q, w, rows, w_rows if gemm_dtype == torch.float32 else ws, gemm_dtype)
+[rank0]:              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/fp8_block128_deepgemm.py", line 203, in _mm
+[rank0]:     gemm(a, b, left_scales, right_scales, out)
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/fp8_block128_deepgemm.py", line 177, in gemm
+[rank0]:     return _gemm(a, b, sa, sb, out)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/fp8_block128_deepgemm.py", line 169, in _gemm
+[rank0]:     deep_gemm.fp8_gemm_nt((a, sa), (b, sb), out, c=accumulator,
+[rank0]: RuntimeError: CUDA driver error (csrc/apis/../jit_kernels/impls/../../jit/handle.hpp:83): 700 (CUDA_ERROR_ILLEGAL_ADDRESS, an illegal memory access was encountered)
+terminate called after throwing an instance of 'deep_gemm::DGException'
+  what():  Assertion error (csrc/apis/../jit_kernels/impls/../../jit/handle.hpp:93): error == CUDA_SUCCESS or error == CUDA_ERROR_DEINITIALIZED
+E1209 16:06:23.172000 1496329 torch/distributed/elastic/multiprocessing/api.py:882] failed (exitcode: -6) local_rank: 0 (pid: 1496334) of binary: /opt/qwen-pretrain/venv/bin/python
+Traceback (most recent call last):
+  File "/opt/qwen-pretrain/venv/bin/torchrun", line 8, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/errors/__init__.py", line 357, in wrapper
+    return f(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/run.py", line 936, in main
+    run(args)
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/run.py", line 927, in run
+    elastic_launch(
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/launcher/api.py", line 156, in __call__
+    return launch_agent(self._config, self._entrypoint, list(args))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/launcher/api.py", line 293, in launch_agent
+    raise ChildFailedError(
+torch.distributed.elastic.multiprocessing.errors.ChildFailedError: 
+============================================================
+/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/environment/profile-fp8-train.py FAILED
+------------------------------------------------------------
+Failures:
+  <NO_OTHER_FAILURES>
+------------------------------------------------------------
+Root Cause (first observed failure):
+[0]:
+  time      : 2026-12-09_16:06:23
+  host      : qwen3-cudagraph-h200-1209--7970ad897904-hbpmmhpf6k
+  rank      : 0 (local_rank: 0)
+  exitcode  : -6 (pid: 1496334)
+  error_file: <N/A>
+  traceback : Signal 6 (SIGABRT) received by PID 1496334
+============================================================

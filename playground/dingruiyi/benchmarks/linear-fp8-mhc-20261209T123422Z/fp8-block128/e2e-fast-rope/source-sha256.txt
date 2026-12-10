@@ -1,0 +1,8 @@
+438625550aa3e742c435f129ea8c2d166b17a3b7b09673da5a672d404c50618f  /inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/train.py
+8e2e5119f10d3973825402c6147d812c4c65f249b80722db76556146cf7f23ff  /inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/fp8.py
+d2cc7eac2bbf7c1813a34156de354d86a4f5052f01a88bc54bf8f302dc8136bd  /inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/fp8_block128_deepgemm.py
+478c641b887c54953bbdb7a96017e4a888cdd6faf196fdcd6d5a9fe3a8cdd1d7  /inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/qwen3_bf16.py
+4f1d0e90108abb651defd5a84dec7dbd1d501d6ee13aaa92a5a461f5fcb6df5f  /inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/qwen3_rope.py
+56d4f126209391bb328ce510ed971b2e0b8a11f1668920c77cf3c813867efe08  /inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/config.json
+2c995525bbd4f8c8e20162b1e1bd5652a35fc4cf8f35dfcec19f48d50f6b0d25  /inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/lr_scheduler/cosine.json
+e892aafe94fbe9efd55bcd4314f8f76981d93a383e762008bc580ab52d2e58f5  /inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/environment/profile-fp8-train.py

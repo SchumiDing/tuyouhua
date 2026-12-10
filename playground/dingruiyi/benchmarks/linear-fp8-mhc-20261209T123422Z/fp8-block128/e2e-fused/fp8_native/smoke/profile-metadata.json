@@ -1,0 +1,10 @@
+{
+  "profile_step": 1,
+  "profile_common_loss": false,
+  "fp8": true,
+  "fp8_backend": "torchao",
+  "train_source_sha256": "813483fb0a525b47c315d1af464c7d2f9031e895b91bbea1de3eb4d5bd542f07",
+  "peak_allocated_bytes": 70142464,
+  "peak_reserved_bytes": 71303168,
+  "note": "Device times are kernel durations and may overlap; profile step is excluded from steady-state timing."
+}

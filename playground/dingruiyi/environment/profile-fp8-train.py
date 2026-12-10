@@ -45,10 +45,68 @@ def common_bf16_forward(model, input_ids, labels):
 
 
 def prepare_profile_model(model, args):
+    if args.profile_fused_backbone:
+        from model.kernel.qwen3_bf16 import enable_fused_backbone
+
+        enable_fused_backbone(model.model)
     if args.profile_common_loss and not args.fp8:
         model.fp8_loss_chunk_size = args.fp8_loss_chunk_size
         model.forward = MethodType(common_bf16_forward, model)
     return model
+
+
+def instrument_deepgemm(model, torch, cleanup):
+    import functools
+    from model.kernel import fp8_block128_deepgemm as kernels
+
+    state = threading.local()
+    linear = kernels._BlockLinear
+    vocab = model.lm_head.weight.shape[0]
+    old_fwd, old_bwd = linear.forward, linear.backward
+
+    def forward(ctx, x, weight, packed):
+        return scoped_linear('forward', 'head' if weight.shape[0] == vocab else 'body',
+                             old_fwd, ctx, x, weight, packed)
+
+    def backward(ctx, grad):
+        return scoped_linear('backward', 'head' if ctx.weight_shape[0] == vocab else 'body',
+                             old_bwd, ctx, grad)
+
+    def scoped_linear(stage, part, fn, *args):
+        previous = getattr(state, 'stage', None)
+        state.stage = stage
+        try:
+            with torch.profiler.record_function(f'profile.fp8.{part}.{stage}'):
+                return fn(*args)
+        finally:
+            state.stage = previous
+
+    def wrap(name, label):
+        fn = getattr(kernels, name)
+
+        @functools.wraps(fn)
+        def measured(*args, **kwargs):
+            with torch.profiler.record_function(label(*args, **kwargs)):
+                return fn(*args, **kwargs)
+
+        setattr(kernels, name, measured)
+        cleanup.append(lambda: setattr(kernels, name, fn))
+
+    def gemm_label(a, b, sa, sb, out):
+        stage = getattr(state, 'stage', None)
+        direction = 'forward' if stage == 'forward' else (
+            'grad_weight' if out.dtype == torch.float32 else 'grad_input')
+        return f'profile.fp8.mm.{direction}'
+
+    wrap('quantize', lambda *a, **kw: 'profile.fp8.quantize')
+    wrap('_gemm', gemm_label)
+    wrap('weight_gradient', lambda *a, **kw: 'profile.fp8.weight_gradient_total')
+    linear.forward, linear.backward = staticmethod(forward), staticmethod(backward)
+
+    def restore():
+        linear.forward, linear.backward = staticmethod(old_fwd), staticmethod(old_bwd)
+
+    cleanup.append(restore)
 
 
 def start_profile(ddp, args):
@@ -68,7 +126,6 @@ def start_profile(ddp, args):
     cleanup.append(lambda: setattr(model.model, 'forward', original_body))
     if args.fp8:
         import fp8
-        import torchao.float8.float8_linear as linear
 
         original_checkpoint = fp8.checkpoint
 
@@ -81,6 +138,11 @@ def start_profile(ddp, args):
 
         fp8.checkpoint = checkpoint
         cleanup.append(lambda: setattr(fp8, 'checkpoint', original_checkpoint))
+    if args.fp8 and getattr(args, 'fp8_backend', 'torchao').startswith('deepgemm-block128'):
+        instrument_deepgemm(model, torch, cleanup)
+    elif args.fp8:
+        import torchao.float8.float8_linear as linear
+
         state = threading.local()
         cls = linear.matmul_with_hp_or_float8_args
         old_fwd, old_bwd = cls.forward, cls.backward
@@ -153,7 +215,10 @@ def finish_profile(profiler, cleanup, args):
     (out / 'operators.txt').write_text(averages.table(sort_by='self_device_time_total', row_limit=120) + '\n')
     (out / 'profile-metadata.json').write_text(json.dumps({
         'profile_step': args.profile_step, 'profile_common_loss': args.profile_common_loss,
-        'fp8': args.fp8, 'train_source_sha256': hashlib.sha256((ROOT / 'train.py').read_bytes()).hexdigest(),
+        'profile_fused_backbone': args.fused_backbone or args.profile_fused_backbone or (
+            args.fp8 and args.fp8_backend in ('deepgemm-block128-fused', 'deepgemm-block128-fast')),
+        'fp8': args.fp8, 'fp8_backend': getattr(args, 'fp8_backend', 'torchao') if args.fp8 else None,
+        'train_source_sha256': hashlib.sha256((ROOT / 'train.py').read_bytes()).hexdigest(),
         'peak_allocated_bytes': torch.cuda.max_memory_allocated(),
         'peak_reserved_bytes': torch.cuda.max_memory_reserved(),
         'note': 'Device times are kernel durations and may overlap; profile step is excluded from steady-state timing.'
@@ -172,7 +237,8 @@ def instrument(source):
             "    p.add_argument('--fp8-loss-chunk-size', type=int, default=8192)\n"
             "    p.add_argument('--profile-output', required=True)\n"
             "    p.add_argument('--profile-step', type=int, default=8)\n"
-            "    p.add_argument('--profile-common-loss', action='store_true')\n")
+            "    p.add_argument('--profile-common-loss', action='store_true')\n"
+            "    p.add_argument('--profile-fused-backbone', action='store_true')\n")
     replace("    return model.fused_loss(model.lm_head.weight, hidden.reshape(-1, hidden.size(-1)), labels.reshape(-1))\n",
             "    with torch.profiler.record_function('profile.output_head.liger'):\n"
             "        return model.fused_loss(model.lm_head.weight, hidden.reshape(-1, hidden.size(-1)), labels.reshape(-1))\n")
@@ -213,7 +279,7 @@ if __name__ == '__main__':
         compile(source, str(ROOT / 'train.py'), 'exec')
         print('profile instrumentation source=pass')
     else:
-        if '--fp8' in sys.argv:
+        if '--fp8' in sys.argv and not any(arg.startswith('deepgemm-block128') for arg in sys.argv):
             import subprocess
             output = Path(sys.argv[sys.argv.index('--profile-output') + 1])
             subprocess.run([sys.executable, str(ROOT / 'playground/dingruiyi/environment/test-fp8-profiler.py'),

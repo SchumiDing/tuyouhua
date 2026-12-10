@@ -1,0 +1,27 @@
+cutlass_sm90_e5m2_e4m3_block32=pass split=1 group=1 rel_l2=4.12e-05
+cutlass_sm90_e5m2_e4m3_block32=pass split=1 group=2 rel_l2=4.12e-05
+cutlass_sm90_e5m2_e4m3_block32=pass split=2 group=1 rel_l2=3.91e-05
+cutlass_sm90_e5m2_e4m3_block32=pass split=2 group=2 rel_l2=3.91e-05
+cutlass_sm90_e5m2_e4m3_block32=pass split=1 group=1 rel_l2=4.08e-05
+cutlass_sm90_e5m2_e4m3_block32=pass split=1 group=2 rel_l2=4.08e-05
+cutlass_quantize_both_layouts=pass m=37 n=70 dtype=torch.float8_e4m3fn rel_l2=0.0259
+cutlass_quantize_both_layouts=pass m=37 n=70 dtype=torch.float8_e5m2 rel_l2=0.0519
+cutlass_quantize_both_layouts=pass m=96 n=128 dtype=torch.float8_e4m3fn rel_l2=0.0263
+cutlass_quantize_both_layouts=pass m=96 n=128 dtype=torch.float8_e5m2 rel_l2=0.0528
+cutlass_linear_forward_dx_dw=pass m=37 n=45 k=70
+cutlass_linear_forward_dx_dw=pass m=5000 n=96 k=128
+shape=(8192, 3072, 1024) split=1 tile_n=32 mma_group=2 bf16_ms=0.0915 fp8_ms=0.4108 quantize_both_ms=0.2249 speedup=0.223
+shape=(8192, 3072, 1024) split=1 tile_n=64 mma_group=1 bf16_ms=0.0915 fp8_ms=0.3380 quantize_both_ms=0.2249 speedup=0.271
+shape=(8192, 3072, 1024) split=1 tile_n=64 mma_group=2 bf16_ms=0.0915 fp8_ms=0.3455 quantize_both_ms=0.2249 speedup=0.265
+shape=(8192, 3072, 1024) split=1 tile_n=128 mma_group=1 bf16_ms=0.0915 fp8_ms=0.3128 quantize_both_ms=0.2249 speedup=0.292
+shape=(8192, 3072, 1024) split=1 tile_n=128 mma_group=2 bf16_ms=0.0915 fp8_ms=0.3403 quantize_both_ms=0.2249 speedup=0.269
+shape=(65536, 3072, 1024) split=1 tile_n=32 mma_group=2 bf16_ms=0.5575 fp8_ms=2.5062 quantize_both_ms=0.2220 speedup=0.222
+shape=(65536, 3072, 1024) split=1 tile_n=64 mma_group=1 bf16_ms=0.5575 fp8_ms=1.8523 quantize_both_ms=0.2220 speedup=0.301
+shape=(65536, 3072, 1024) split=1 tile_n=64 mma_group=2 bf16_ms=0.5575 fp8_ms=1.9169 quantize_both_ms=0.2220 speedup=0.291
+shape=(65536, 3072, 1024) split=1 tile_n=128 mma_group=1 bf16_ms=0.5575 fp8_ms=1.6298 quantize_both_ms=0.2220 speedup=0.342
+shape=(65536, 3072, 1024) split=1 tile_n=128 mma_group=2 bf16_ms=0.5575 fp8_ms=1.8463 quantize_both_ms=0.2220 speedup=0.302
+shape=(3072, 1024, 65536) split=16 tile_n=32 mma_group=2 bf16_ms=0.5252 fp8_ms=2.3828 quantize_both_ms=0.4867 speedup=0.220
+shape=(3072, 1024, 65536) split=16 tile_n=64 mma_group=1 bf16_ms=0.5252 fp8_ms=1.6737 quantize_both_ms=0.4867 speedup=0.314
+shape=(3072, 1024, 65536) split=16 tile_n=64 mma_group=2 bf16_ms=0.5252 fp8_ms=1.6899 quantize_both_ms=0.4867 speedup=0.311
+shape=(3072, 1024, 65536) split=16 tile_n=128 mma_group=1 bf16_ms=0.5252 fp8_ms=1.3544 quantize_both_ms=0.4867 speedup=0.388
+shape=(3072, 1024, 65536) split=16 tile_n=128 mma_group=2 bf16_ms=0.5252 fp8_ms=1.6103 quantize_both_ms=0.4867 speedup=0.326

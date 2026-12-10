@@ -1,0 +1,24 @@
+[
+  {
+    "run": "qwen35_8l_engram_bf16",
+    "status": "success",
+    "exit_code": 0,
+    "steps": 25,
+    "recorded_steps": 25,
+    "allocator": "expandable_segments:True",
+    "final_loss": 6.686602,
+    "median_step_time_s": 4.664,
+    "peak_gib": 133.03
+  },
+  {
+    "run": "qwen3_8l_engram_bf16",
+    "status": "success",
+    "exit_code": 0,
+    "steps": 25,
+    "recorded_steps": 25,
+    "allocator": "expandable_segments:True",
+    "final_loss": 6.901415,
+    "median_step_time_s": 4.7191,
+    "peak_gib": 111.54
+  }
+]

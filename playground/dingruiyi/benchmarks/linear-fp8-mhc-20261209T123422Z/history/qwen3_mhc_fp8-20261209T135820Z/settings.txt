@@ -1,2 +1,0 @@
-mhc_checkpoint_group_size=2
-fp8_loss_chunk_size=2048

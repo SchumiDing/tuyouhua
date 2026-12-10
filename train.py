@@ -72,7 +72,11 @@ def main():
     p.add_argument('--gradient-checkpointing', action=argparse.BooleanOptionalAction, default=True)
     p.add_argument('--mhc-checkpoint-group-size', type=int, default=None)
     p.add_argument('--fp8', action=argparse.BooleanOptionalAction, default=False)
+    p.add_argument('--fused-backbone', action='store_true')
     p.add_argument('--fp8-loss-chunk-size', type=int, default=8192)
+    p.add_argument('--fp8-backend', choices=('torchao', 'deepgemm-block128', 'deepgemm-block128-fused',
+                                           'deepgemm-block128-fast'),
+                   default='torchao')
     p.add_argument('--checkpoint', action=argparse.BooleanOptionalAction, default=True)
     p.add_argument('--step-timing', action=argparse.BooleanOptionalAction, default=False)
     p.add_argument('--seed', type=int, default=42)
@@ -124,7 +128,11 @@ def main():
     model.forward = MethodType(fused_forward, model)
     if args.fp8:
         from fp8 import enable_fp8
-        model = enable_fp8(model, args.fp8_loss_chunk_size)
+        model = enable_fp8(model, args.fp8_loss_chunk_size, backend=args.fp8_backend)
+    if args.fused_backbone and not (args.fp8 and args.fp8_backend in ('deepgemm-block128-fused', 'deepgemm-block128-fast')):
+        from model.kernel.qwen3_bf16 import enable_fused_backbone
+
+        enable_fused_backbone(model.model)
 
     model = model.to(device)
     if model.config._attn_implementation != 'flash_attention_3':
@@ -162,13 +170,14 @@ def main():
     out = Path(args.output_dir)
     if rank == 0:
         out.mkdir(parents=True, exist_ok=True)
+        if model_config.get('engram'):
+            print(f'engram={json.dumps(model.module.engram_summary, sort_keys=True)}', flush=True)
         print(f'global_batch={args.batch_size} lr_cycle_steps={args.lr_cycle_steps} lr_min_ratio={min_lr_ratio} '
               f'shuffle={str(args.shuffle).lower()} workers_per_rank={args.num_workers} '
               f'train_tokens={dataset.total_tokens} samples_per_epoch={dataset.samples_per_epoch} '
               f'gradient_checkpointing={str(args.gradient_checkpointing).lower()} fp8={str(args.fp8).lower()}', flush=True)
         if args.fp8:
-            from torchao.float8.float8_linear import Float8Linear
-            print(f'fp8_linears={sum(isinstance(m, Float8Linear) for m in model.module.modules())} '
+            print(f'fp8_backend={args.fp8_backend} fp8_linears={model.module.fp8_linears} '
                   f'fp8_skipped_linears={model.module.fp8_skipped_linears}', flush=True)
     step, streak = 0, 0
     train_start = time.monotonic()

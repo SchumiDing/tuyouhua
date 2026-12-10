@@ -1,0 +1,7 @@
+block32_forward_backward=pass shape= (37, 70, 45) relative_error= (0.0005068231257610023, 0.000609793933108449, 3.744208879652433e-05)
+block32_forward_backward=pass shape= (5000, 70, 45) relative_error= (0.00041094463085755706, 0.0003720535896718502, 4.008237738162279e-05)
+Traceback (most recent call last):
+  File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/environment/test-fp8-block32.py", line 32, in <module>
+    assert torch.equal(q.view(torch.uint8).T, qt.view(torch.uint8)), (name, (q.view(torch.uint8).T != qt.view(torch.uint8)).sum().item())
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('w', 3071)

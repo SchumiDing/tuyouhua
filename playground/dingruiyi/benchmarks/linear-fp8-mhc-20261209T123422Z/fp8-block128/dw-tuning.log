@@ -1,0 +1,7 @@
+total_sm=132 prior=132
+Warning: please use at least NVCC 12.9 for the best DeepGEMM performance
+132 {'bf16': 4.23286, 'direct': 4.11245, 'swapped': 4.16394, 'swapped_and_copy': 4.18538, 'copy_only': 0.0352}
+128 {'bf16': 4.16093, 'direct': 4.73757, 'swapped': 4.70938, 'swapped_and_copy': 4.72166, 'copy_only': 0.03171}
+120 {'bf16': 4.19354, 'direct': 4.74301, 'swapped': 4.74803, 'swapped_and_copy': 4.764, 'copy_only': 0.03171}
+112 {'bf16': 4.22013, 'direct': 4.50518, 'swapped': 3.93347, 'swapped_and_copy': 3.9641, 'copy_only': 0.0345}
+96 {'bf16': 4.22061, 'direct': 5.51706, 'swapped': 5.5041, 'swapped_and_copy': 5.5263, 'copy_only': 0.03171}

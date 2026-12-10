@@ -21,6 +21,7 @@ STOP_STREAK=5
 KEEP_CHECKPOINTS=10
 GRADIENT_CHECKPOINTING=true
 FP8=false                    # FP8 linear GEMMs with FP32 master weights.
+FP8_BACKEND=deepgemm-block128 # Uses Hopper 128x128 FP8 when FP8=true.
 FP8_LOSS_CHUNK_SIZE=8192
 EXPERIMENT_RUNTIME='/opt/qwen-pretrain/experimental-overlay'
 EXTRA_KERNELS_RUNTIME='/opt/qwen-pretrain/fp8-extras-overlay'
@@ -62,6 +63,9 @@ if [[ "$selected_fp8" == true || "$model_runtime" == 1 ]]; then
         export PYTHONPATH="$EXTRA_KERNELS_RUNTIME${PYTHONPATH:+:$PYTHONPATH}"
     fi
     export PYTHONPATH="$EXPERIMENT_RUNTIME${PYTHONPATH:+:$PYTHONPATH}"
+    if [[ -d "$EXTRA_KERNELS_RUNTIME/nvidia_cutlass_dsl/python_packages" ]]; then
+        export PYTHONPATH="$EXTRA_KERNELS_RUNTIME/nvidia_cutlass_dsl/python_packages:$PYTHONPATH"
+    fi
     if [[ "$selected_fp8" == true && -d "$TORCHAO_RUNTIME" ]]; then
         export PYTHONPATH="$TORCHAO_RUNTIME:$PYTHONPATH"
     fi
@@ -95,6 +99,7 @@ else
     printf '%s\n' 'FP8 must be true or false' >&2
     exit 2
 fi
+args+=(--fp8-backend "$FP8_BACKEND")
 if [[ -n "$MAX_STEPS" ]]; then args+=(--max-steps "$MAX_STEPS"); fi
 if [[ -n "$LR_CYCLE_STEPS" ]]; then args+=(--lr-cycle-steps "$LR_CYCLE_STEPS"); fi
 exec torchrun --standalone --nnodes=1 --nproc-per-node="$NPROC_PER_NODE" "$ROOT/train.py" "${args[@]}" "$@"

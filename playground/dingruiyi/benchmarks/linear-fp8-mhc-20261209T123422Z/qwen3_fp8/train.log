@@ -1,74 +1,29 @@
 [transformers] You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour
-Skipping import of cpp extensions due to incompatible torch version 2.9.1+cu128 for torchao version 0.14.1             Please see https://github.com/pytorch/ao/issues/2919 for more info
 global_batch=512 lr_cycle_steps=300 lr_min_ratio=0.05 shuffle=true workers_per_rank=8 train_tokens=10255324043 samples_per_epoch=10014965 gradient_checkpointing=true fp8=true
-fp8_linears=197 fp8_skipped_linears=[]
-[transformers] Casting fp32 inputs back to torch.bfloat16 for flash-attn compatibility.
-step=1 loss=11.040513 elapsed=28.66s  step_time=28.6606s muon_lr=0.02 adam_lr=0.0003 gpu_peak_gib=126.18 below_3.2=0/51
-step=2 loss=10.318950 elapsed=56.43s  step_time=27.7658s muon_lr=0.019999475619 adam_lr=0.000299992134284 gpu_peak_gib=126.18 below_3.2=0/51
-step=3 loss=9.635879 elapsed=84.19s  step_time=27.7601s muon_lr=0.0199979025337 adam_lr=0.000299968538006 gpu_peak_gib=126.18 below_3.2=0/51
-step=4 loss=9.208323 elapsed=111.95s  step_time=27.7588s muon_lr=0.0199952809179 adam_lr=0.000299929213769 gpu_peak_gib=126.18 below_3.2=0/51
-step=5 loss=9.027604 elapsed=139.70s  step_time=27.7579s muon_lr=0.0199916110611 adam_lr=0.000299874165916 gpu_peak_gib=126.18 below_3.2=0/51
-step=6 loss=8.776843 elapsed=167.46s  step_time=27.7574s muon_lr=0.0199868933682 adam_lr=0.000299803400523 gpu_peak_gib=126.18 below_3.2=0/51
-step=7 loss=8.456342 elapsed=195.22s  step_time=27.7575s muon_lr=0.0199811283601 adam_lr=0.000299716925402 gpu_peak_gib=126.18 below_3.2=0/51
-step=8 loss=8.315434 elapsed=222.98s  step_time=27.7615s muon_lr=0.0199743166734 adam_lr=0.000299614750101 gpu_peak_gib=126.18 below_3.2=0/51
-step=9 loss=8.081574 elapsed=250.74s  step_time=27.7620s muon_lr=0.0199664590599 adam_lr=0.000299496885898 gpu_peak_gib=126.18 below_3.2=0/51
-step=10 loss=7.947145 elapsed=278.52s  step_time=27.7735s muon_lr=0.019957556387 adam_lr=0.000299363345806 gpu_peak_gib=126.18 below_3.2=0/51
-step=11 loss=7.770103 elapsed=306.28s  step_time=27.7650s muon_lr=0.0199476096377 adam_lr=0.000299214144566 gpu_peak_gib=126.18 below_3.2=0/51
-step=12 loss=7.647026 elapsed=334.05s  step_time=27.7669s muon_lr=0.01993661991 adam_lr=0.000299049298651 gpu_peak_gib=126.18 below_3.2=0/51
-step=13 loss=7.545469 elapsed=361.82s  step_time=27.7713s muon_lr=0.0199245884172 adam_lr=0.000298868826258 gpu_peak_gib=126.18 below_3.2=0/51
-step=14 loss=7.477444 elapsed=389.60s  step_time=27.7742s muon_lr=0.0199115164873 adam_lr=0.00029867274731 gpu_peak_gib=126.18 below_3.2=0/51
-step=15 loss=7.394339 elapsed=417.37s  step_time=27.7766s muon_lr=0.0198974055637 adam_lr=0.000298461083455 gpu_peak_gib=126.18 below_3.2=0/51
-step=16 loss=7.326475 elapsed=445.15s  step_time=27.7779s muon_lr=0.0198822572039 adam_lr=0.000298233858059 gpu_peak_gib=126.18 below_3.2=0/51
-step=17 loss=7.359158 elapsed=472.93s  step_time=27.7822s muon_lr=0.0198660730804 adam_lr=0.000297991096206 gpu_peak_gib=126.18 below_3.2=0/51
-step=18 loss=7.265616 elapsed=500.71s  step_time=27.7816s muon_lr=0.0198488549798 adam_lr=0.000297732824697 gpu_peak_gib=126.18 below_3.2=0/51
-step=19 loss=7.193596 elapsed=528.50s  step_time=27.7855s muon_lr=0.019830604803 adam_lr=0.000297459072044 gpu_peak_gib=126.18 below_3.2=0/51
-step=20 loss=7.192921 elapsed=556.29s  step_time=27.7850s muon_lr=0.0198113245645 adam_lr=0.000297169868468 gpu_peak_gib=126.18 below_3.2=0/51
-step=21 loss=7.192609 elapsed=584.08s  step_time=27.7892s muon_lr=0.0197910163931 adam_lr=0.000296865245896 gpu_peak_gib=126.18 below_3.2=0/51
-step=22 loss=7.073757 elapsed=611.87s  step_time=27.7917s muon_lr=0.0197696825305 adam_lr=0.000296545237957 gpu_peak_gib=126.18 below_3.2=0/51
-step=23 loss=7.074969 elapsed=639.66s  step_time=27.7909s muon_lr=0.0197473253319 adam_lr=0.000296209879979 gpu_peak_gib=126.18 below_3.2=0/51
-step=24 loss=7.043089 elapsed=667.45s  step_time=27.7950s muon_lr=0.0197239472655 adam_lr=0.000295859208983 gpu_peak_gib=126.18 below_3.2=0/51
-step=25 loss=7.021340 elapsed=695.25s  step_time=27.7914s muon_lr=0.0196995509122 adam_lr=0.000295493263683 gpu_peak_gib=126.18 below_3.2=0/51
-step=26 loss=6.990388 elapsed=723.04s  step_time=27.7907s muon_lr=0.0196741389652 adam_lr=0.000295112084478 gpu_peak_gib=126.18 below_3.2=0/51
-step=27 loss=6.949671 elapsed=750.83s  step_time=27.7934s muon_lr=0.0196477142298 adam_lr=0.000294715713447 gpu_peak_gib=126.18 below_3.2=0/51
-step=28 loss=6.924499 elapsed=778.62s  step_time=27.7949s muon_lr=0.0196202796233 adam_lr=0.000294304194349 gpu_peak_gib=126.18 below_3.2=0/51
-step=29 loss=6.865275 elapsed=806.42s  step_time=27.7915s muon_lr=0.0195918381743 adam_lr=0.000293877572615 gpu_peak_gib=126.18 below_3.2=0/51
-step=30 loss=6.881352 elapsed=834.21s  step_time=27.7933s muon_lr=0.0195623930227 adam_lr=0.00029343589534 gpu_peak_gib=126.18 below_3.2=0/51
-step=31 loss=6.841842 elapsed=862.01s  step_time=27.7969s muon_lr=0.019531947419 adam_lr=0.000292979211285 gpu_peak_gib=126.18 below_3.2=0/51
-step=32 loss=6.755346 elapsed=889.81s  step_time=27.7988s muon_lr=0.0195005047244 adam_lr=0.000292507570866 gpu_peak_gib=126.18 below_3.2=0/51
-step=33 loss=6.771099 elapsed=917.60s  step_time=27.7980s muon_lr=0.01946806841 adam_lr=0.00029202102615 gpu_peak_gib=126.18 below_3.2=0/51
-step=34 loss=6.737909 elapsed=945.40s  step_time=27.7970s muon_lr=0.0194346420567 adam_lr=0.00029151963085 gpu_peak_gib=126.18 below_3.2=0/51
-step=35 loss=6.672799 elapsed=973.20s  step_time=27.7996s muon_lr=0.0194002293545 adam_lr=0.000291003440317 gpu_peak_gib=126.18 below_3.2=0/51
-step=36 loss=6.634504 elapsed=1001.00s  step_time=27.7995s muon_lr=0.0193648341025 adam_lr=0.000290472511537 gpu_peak_gib=126.18 below_3.2=0/51
-step=37 loss=6.656574 elapsed=1028.80s  step_time=27.7973s muon_lr=0.0193284602082 adam_lr=0.000289926903123 gpu_peak_gib=126.18 below_3.2=0/51
-step=38 loss=6.611440 elapsed=1056.60s  step_time=27.7995s muon_lr=0.0192911116871 adam_lr=0.000289366675307 gpu_peak_gib=126.18 below_3.2=0/51
-step=39 loss=6.605225 elapsed=1084.40s  step_time=27.8013s muon_lr=0.0192527926624 adam_lr=0.000288791889936 gpu_peak_gib=126.18 below_3.2=0/51
-W1209 13:04:09.864000 583110 torch/distributed/elastic/agent/server/api.py:725] Received 15 death signal, shutting down workers
-W1209 13:04:09.866000 583110 torch/distributed/elastic/multiprocessing/api.py:908] Sending process 583550 closing signal SIGTERM
-Traceback (most recent call last):
-  File "/opt/qwen-pretrain/venv/bin/torchrun", line 8, in <module>
-    sys.exit(main())
-             ^^^^^^
-  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/errors/__init__.py", line 357, in wrapper
-    return f(*args, **kwargs)
-           ^^^^^^^^^^^^^^^^^^
-  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/run.py", line 936, in main
-    run(args)
-  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/run.py", line 927, in run
-    elastic_launch(
-  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/launcher/api.py", line 156, in __call__
-    return launch_agent(self._config, self._entrypoint, list(args))
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/launcher/api.py", line 284, in launch_agent
-    result = agent.run()
-             ^^^^^^^^^^^
-  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/elastic/metrics/api.py", line 138, in wrapper
-    result = f(*args, **kwargs)
-             ^^^^^^^^^^^^^^^^^^
-  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/elastic/agent/server/api.py", line 717, in run
-    result = self._invoke_run(role)
-             ^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/elastic/agent/server/api.py", line 881, in _invoke_run
-    time.sleep(monitor_interval)
-  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/api.py", line 85, in _terminate_process_handler
-    raise SignalException(f"Process {os.getpid()} got signal: {sigval}", sigval=sigval)
-torch.distributed.elastic.multiprocessing.api.SignalException: Process 583110 got signal: 15
+fp8_backend=deepgemm-block128-fast fp8_linears=197 fp8_skipped_linears=[]
+Warning: please use at least NVCC 12.9 for the best DeepGEMM performance
+step=1 loss=11.038423 elapsed=13.71s  step_time=13.7105s muon_lr=0.02 adam_lr=0.0003 gpu_peak_gib=66.17 below_3.2=0/26
+step=2 loss=10.314240 elapsed=18.70s  step_time=4.9858s muon_lr=0.019999475619 adam_lr=0.000299992134284 gpu_peak_gib=72.17 below_3.2=0/26
+step=3 loss=9.637829 elapsed=23.69s  step_time=4.9951s muon_lr=0.0199979025337 adam_lr=0.000299968538006 gpu_peak_gib=72.17 below_3.2=0/26
+step=4 loss=9.216064 elapsed=28.70s  step_time=5.0045s muon_lr=0.0199952809179 adam_lr=0.000299929213769 gpu_peak_gib=72.17 below_3.2=0/26
+step=5 loss=9.034074 elapsed=33.70s  step_time=5.0013s muon_lr=0.0199916110611 adam_lr=0.000299874165916 gpu_peak_gib=72.17 below_3.2=0/26
+step=6 loss=8.780401 elapsed=38.70s  step_time=4.9999s muon_lr=0.0199868933682 adam_lr=0.000299803400523 gpu_peak_gib=72.17 below_3.2=0/26
+step=7 loss=8.445801 elapsed=43.69s  step_time=4.9908s muon_lr=0.0199811283601 adam_lr=0.000299716925402 gpu_peak_gib=72.17 below_3.2=0/26
+step=8 loss=8.266499 elapsed=48.68s  step_time=4.9865s muon_lr=0.0199743166734 adam_lr=0.000299614750101 gpu_peak_gib=72.17 below_3.2=0/26
+step=9 loss=8.064472 elapsed=53.66s  step_time=4.9878s muon_lr=0.0199664590599 adam_lr=0.000299496885898 gpu_peak_gib=72.17 below_3.2=0/26
+step=10 loss=7.926884 elapsed=58.67s  step_time=5.0026s muon_lr=0.019957556387 adam_lr=0.000299363345806 gpu_peak_gib=72.17 below_3.2=0/26
+step=11 loss=7.751677 elapsed=63.67s  step_time=4.9982s muon_lr=0.0199476096377 adam_lr=0.000299214144566 gpu_peak_gib=72.17 below_3.2=0/26
+step=12 loss=7.644038 elapsed=68.67s  step_time=5.0018s muon_lr=0.01993661991 adam_lr=0.000299049298651 gpu_peak_gib=72.17 below_3.2=0/26
+step=13 loss=7.543821 elapsed=73.68s  step_time=5.0111s muon_lr=0.0199245884172 adam_lr=0.000298868826258 gpu_peak_gib=72.17 below_3.2=0/26
+step=14 loss=7.468747 elapsed=78.68s  step_time=5.0027s muon_lr=0.0199115164873 adam_lr=0.00029867274731 gpu_peak_gib=72.17 below_3.2=0/26
+step=15 loss=7.398994 elapsed=83.70s  step_time=5.0143s muon_lr=0.0198974055637 adam_lr=0.000298461083455 gpu_peak_gib=72.17 below_3.2=0/26
+step=16 loss=7.340975 elapsed=88.70s  step_time=5.0073s muon_lr=0.0198822572039 adam_lr=0.000298233858059 gpu_peak_gib=72.17 below_3.2=0/26
+step=17 loss=7.354578 elapsed=93.71s  step_time=5.0090s muon_lr=0.0198660730804 adam_lr=0.000297991096206 gpu_peak_gib=72.17 below_3.2=0/26
+step=18 loss=7.252997 elapsed=98.72s  step_time=5.0111s muon_lr=0.0198488549798 adam_lr=0.000297732824697 gpu_peak_gib=72.17 below_3.2=0/26
+step=19 loss=7.195992 elapsed=103.73s  step_time=5.0054s muon_lr=0.019830604803 adam_lr=0.000297459072044 gpu_peak_gib=72.17 below_3.2=0/26
+step=20 loss=7.177911 elapsed=108.75s  step_time=5.0168s muon_lr=0.0198113245645 adam_lr=0.000297169868468 gpu_peak_gib=72.17 below_3.2=0/26
+step=21 loss=7.156003 elapsed=113.76s  step_time=5.0144s muon_lr=0.0197910163931 adam_lr=0.000296865245896 gpu_peak_gib=72.17 below_3.2=0/26
+step=22 loss=7.071040 elapsed=118.77s  step_time=5.0112s muon_lr=0.0197696825305 adam_lr=0.000296545237957 gpu_peak_gib=72.17 below_3.2=0/26
+step=23 loss=7.051742 elapsed=123.78s  step_time=5.0099s muon_lr=0.0197473253319 adam_lr=0.000296209879979 gpu_peak_gib=72.17 below_3.2=0/26
+step=24 loss=7.024730 elapsed=128.80s  step_time=5.0171s muon_lr=0.0197239472655 adam_lr=0.000295859208983 gpu_peak_gib=72.17 below_3.2=0/26
+step=25 loss=7.016758 elapsed=133.82s  step_time=5.0160s muon_lr=0.0196995509122 adam_lr=0.000295493263683 gpu_peak_gib=72.17 below_3.2=0/26

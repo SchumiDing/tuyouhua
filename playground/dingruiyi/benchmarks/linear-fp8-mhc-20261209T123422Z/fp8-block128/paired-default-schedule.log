@@ -1,0 +1,12 @@
+Warning: please use at least NVCC 12.9 for the best DeepGEMM performance
+deepgemm_block128=pass m=145 n=273 k=257 dtype=torch.bfloat16 rel_l2=0.00074
+deepgemm_block128=pass m=145 n=273 k=257 dtype=torch.float32 rel_l2=0.00013
+deepgemm_block128=pass m=256 n=512 k=640 dtype=torch.bfloat16 rel_l2=0.00071
+deepgemm_block128=pass m=256 n=512 k=640 dtype=torch.float32 rel_l2=0.00013
+deepgemm_linear_forward=pass rel_l2=0.00071
+deepgemm_linear_dx=pass rel_l2=0.00067
+deepgemm_linear_dw=pass rel_l2=0.00012
+mlp_forward shape=(524288, 3072, 1024) bf16_ms=4.2766 deepgemm_ms=2.6727 speedup=1.600 quantize_A_ms=0.9009 quantize_B_ms=0.1693 quantize_A_scalar_ms=0.9858
+mlp_dx shape=(524288, 1024, 3072) bf16_ms=4.4898 deepgemm_ms=2.9725 speedup=1.510 quantize_A_ms=2.3913 quantize_B_ms=0.1687 quantize_A_scalar_ms=2.9572
+mlp_dw shape=(3072, 1024, 524288) bf16_ms=4.2653 deepgemm_ms=4.7625 speedup=0.896 quantize_A_ms=2.7156 quantize_B_ms=0.9042 quantize_A_scalar_ms=2.9887
+head_forward shape=(8192, 50304, 1024) bf16_ms=1.1133 deepgemm_ms=0.6828 speedup=1.631 quantize_A_ms=0.1646 quantize_B_ms=0.1723 quantize_A_scalar_ms=0.1729

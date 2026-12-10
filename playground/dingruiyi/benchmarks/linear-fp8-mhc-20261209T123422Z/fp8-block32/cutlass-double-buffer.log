@@ -1,0 +1,15 @@
+cutlass_sm90_e5m2_e4m3_block32=pass split=1 rel_l2=4.12e-05
+cutlass_sm90_e5m2_e4m3_block32=pass split=2 rel_l2=3.91e-05
+cutlass_sm90_e5m2_e4m3_block32=pass split=1 rel_l2=4.08e-05
+cutlass_quantize_both_layouts=pass m=37 n=70 dtype=torch.float8_e4m3fn rel_l2=0.0259
+cutlass_quantize_both_layouts=pass m=37 n=70 dtype=torch.float8_e5m2 rel_l2=0.0519
+cutlass_quantize_both_layouts=pass m=96 n=128 dtype=torch.float8_e4m3fn rel_l2=0.0263
+cutlass_quantize_both_layouts=pass m=96 n=128 dtype=torch.float8_e5m2 rel_l2=0.0528
+cutlass_linear_forward_dx_dw=pass m=37 n=45 k=70
+cutlass_linear_forward_dx_dw=pass m=5000 n=96 k=128
+shape=(8192, 3072, 1024) split=1 tile_n=64 bf16_ms=0.0922 fp8_ms=0.4102 speedup=0.225
+shape=(8192, 3072, 1024) split=1 tile_n=128 bf16_ms=0.0922 fp8_ms=0.3687 speedup=0.250
+shape=(65536, 3072, 1024) split=1 tile_n=64 bf16_ms=0.5574 fp8_ms=2.4540 speedup=0.227
+shape=(65536, 3072, 1024) split=1 tile_n=128 bf16_ms=0.5574 fp8_ms=2.1100 speedup=0.264
+shape=(3072, 1024, 65536) split=16 tile_n=64 bf16_ms=0.5259 fp8_ms=2.0282 speedup=0.259
+shape=(3072, 1024, 65536) split=16 tile_n=128 bf16_ms=0.5259 fp8_ms=1.7566 speedup=0.299

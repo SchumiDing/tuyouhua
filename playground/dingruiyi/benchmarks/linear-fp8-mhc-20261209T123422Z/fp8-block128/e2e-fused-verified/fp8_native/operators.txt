@@ -1,0 +1,127 @@
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                        DistributedDataParallel.forward         0.00%       0.000us         0.00%       0.000us       0.000us        1.787s        25.33%        1.787s        1.787s             1  
+                             profile.model_body.forward         0.00%       0.000us         0.00%       0.000us       0.000us        1.550s        21.97%        1.550s        1.550s             1  
+                                   _BlockLinearBackward         0.05%       6.450ms        19.66%        2.468s       9.491ms        1.494s        21.18%        2.952s      11.354ms           260  
+                              profile.fp8.body.backward         0.00%       0.000us         0.00%       0.000us       0.000us        1.366s        19.36%        1.366s      48.772ms            28  
+                                           _BlockLinear         0.18%      22.487ms         4.34%     544.695ms       1.047ms        1.075s        15.25%        1.075s       2.068ms           520  
+                                              aten::mul         0.09%      10.805ms         6.47%     812.142ms       1.063ms        1.049s        14.87%        1.062s       1.390ms           764  
+                                 profile.fp8.mm.forward         0.00%       0.000us         0.00%       0.000us       0.000us     829.685ms        11.76%     829.685ms       1.596ms           520  
+void at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us     802.920ms        11.38%     802.920ms       2.390ms           336  
+                                   profile.fp8.quantize         0.00%       0.000us         0.00%       0.000us       0.000us     706.131ms        10.01%     706.131ms     702.618us          1005  
+                             profile.fp8.mm.grad_weight         0.00%       0.000us         0.00%       0.000us       0.000us     680.992ms         9.66%     680.992ms       2.619ms           260  
+                                      flash_attn_3::bwd         0.01%       1.072ms         0.57%      71.902ms       2.568ms     517.235ms         7.33%     542.843ms      19.387ms            28  
+                                            aten::copy_         0.08%       9.811ms         7.97%        1.001s     785.412us     486.927ms         6.90%     563.671ms     442.442us          1274  
+void at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us     458.494ms         6.50%     458.494ms       2.729ms           168  
+                              profile.fp8.mm.grad_input         0.00%       0.000us         0.00%       0.000us       0.000us     410.403ms         5.82%     410.403ms       1.578ms           260  
+                                              aten::add         0.03%       4.220ms         1.53%     191.768ms     601.153us     395.379ms         5.61%     401.912ms       1.260ms           319  
+                              profile.output_head.chunk         0.00%       0.000us         0.00%       0.000us       0.000us     381.033ms         5.40%     381.033ms       2.977ms           128  
+void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 3072u, 1...         0.00%       0.000us         0.00%       0.000us       0.000us     377.572ms         5.35%     377.572ms       2.697ms           140  
+void cutlass::device_kernel<flash::enable_sm90_or_la...         0.00%       0.000us         0.00%       0.000us       0.000us     376.414ms         5.34%     376.414ms      13.443ms            28  
+                                              aten::cat         0.01%       1.854ms         0.22%      27.456ms     236.686us     369.730ms         5.24%     374.242ms       3.226ms           116  
+void at::native::(anonymous namespace)::CatArrayBatc...         0.00%       0.000us         0.00%       0.000us       0.000us     369.163ms         5.23%     369.163ms       3.296ms           112  
+                                             aten::add_         0.03%       3.322ms         2.89%     362.612ms     638.402us     298.365ms         4.23%     298.365ms     525.291us           568  
+void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 1024u, 3...         0.00%       0.000us         0.00%       0.000us       0.000us     295.423ms         4.19%     295.423ms       2.638ms           112  
+kernel_cutlass__quantize_vector_tensorptrbf16_gmem_a...         0.00%       0.000us         0.00%       0.000us       0.000us     283.906ms         4.03%     283.906ms       2.535ms           112  
+void at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us     258.245ms         3.66%     258.245ms       1.025ms           252  
+void at::native::vectorized_elementwise_kernel<8, at...         0.00%       0.000us         0.00%       0.000us       0.000us     244.691ms         3.47%     244.691ms       1.092ms           224  
+void deep_gemm::sm90_fp8_gemm_1d1d_impl<0u, 3072u, 5...         0.00%       0.000us         0.00%       0.000us       0.000us     235.441ms         3.34%     235.441ms       4.204ms            56  
+                                      flash_attn_3::fwd         0.01%       1.646ms         0.40%      50.730ms     905.898us     224.582ms         3.18%     232.742ms       4.156ms            56  
+void cutlass::device_kernel<flash::enable_sm90_or_la...         0.00%       0.000us         0.00%       0.000us       0.000us     224.582ms         3.18%     224.582ms       4.010ms            56  
+void at::native::vectorized_elementwise_kernel<8, at...         0.00%       0.000us         0.00%       0.000us       0.000us     223.768ms         3.17%     223.768ms     799.172us           280  
+kernel_cutlass__quantize_vector_tensorptrbf16_gmem_a...         0.00%       0.000us         0.00%       0.000us       0.000us     209.589ms         2.97%     209.589ms     935.664us           224  
+                                     aten::_log_softmax         0.02%       2.589ms         1.16%     145.596ms       1.137ms     189.975ms         2.69%     250.831ms       1.960ms           128  
+void at::native::(anonymous namespace)::cunn_SoftMax...         0.00%       0.000us         0.00%       0.000us       0.000us     189.975ms         2.69%     189.975ms       1.484ms           128  
+void at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us     188.099ms         2.67%     188.099ms       1.470ms           128  
+                                    Command Buffer Full        43.08%        5.407s        43.09%        5.409s       1.386ms     179.214ms         2.54%     179.214ms      45.940us          3901  
+                                               _RMSNorm         0.11%      14.012ms         3.02%     379.137ms       1.685ms     176.107ms         2.50%     178.292ms     792.409us           225  
+                                              aten::neg         0.01%       1.764ms         0.42%      52.167ms     310.521us     166.418ms         2.36%     169.058ms       1.006ms           168  
+void at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us     166.418ms         2.36%     166.418ms     990.583us           168  
+kernel_cutlass__quantize_vector_tensorptrbf16_gmem_a...         0.00%       0.000us         0.00%       0.000us       0.000us     156.313ms         2.22%     156.313ms       1.861ms            84  
+void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 1024u, 2...         0.00%       0.000us         0.00%       0.000us       0.000us     151.372ms         2.15%     151.372ms       1.802ms            84  
+void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 1024u, 1...         0.00%       0.000us         0.00%       0.000us       0.000us     146.436ms         2.08%     146.436ms     871.644us           168  
+void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 2048u, 1...         0.00%       0.000us         0.00%       0.000us       0.000us     142.894ms         2.03%     142.894ms       1.701ms            84  
+                                       _RMSNormBackward         0.05%       6.663ms         2.50%     313.320ms       2.773ms     136.347ms         1.93%     262.427ms       2.322ms           113  
+                               Optimizer.step#Muon.step         0.00%       0.000us         0.00%       0.000us       0.000us     117.080ms         1.66%     117.080ms     117.080ms             1  
+void deep_gemm::sm90_fp8_gemm_1d1d_impl<0u, 3072u, 5...         0.00%       0.000us         0.00%       0.000us       0.000us     116.731ms         1.66%     116.731ms       4.169ms            28  
+void transformer_engine::normalization::rmsnorm_fwd_...         0.00%       0.000us         0.00%       0.000us       0.000us     114.493ms         1.62%     114.493ms       1.022ms           112  
+                       aten::_log_softmax_backward_data         0.01%     662.127us         0.52%      65.869ms       1.029ms     111.560ms         1.58%     111.560ms       1.743ms            64  
+void at::native::(anonymous namespace)::cunn_SoftMax...         0.00%       0.000us         0.00%       0.000us       0.000us     111.560ms         1.58%     111.560ms       1.743ms            64  
+void deep_gemm::sm90_fp8_gemm_1d1d_impl<0u, 1024u, 5...         0.00%       0.000us         0.00%       0.000us       0.000us     104.891ms         1.49%     104.891ms       1.873ms            56  
+                                            aten::fill_         0.03%       4.082ms         4.02%     504.713ms     915.995us     104.706ms         1.48%     104.709ms     190.034us           551  
+                                             aten::silu         0.01%       1.665ms         0.52%      64.877ms       1.159ms      92.582ms         1.31%      95.902ms       1.713ms            56  
+void at::native::vectorized_elementwise_kernel<8, at...         0.00%       0.000us         0.00%       0.000us       0.000us      92.582ms         1.31%      92.582ms     826.627us           112  
+void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 50304u, ...         0.00%       0.000us         0.00%       0.000us       0.000us      87.626ms         1.24%      87.626ms     684.576us           128  
+void transformer_engine::normalization::rmsnorm_bwd_...         0.00%       0.000us         0.00%       0.000us       0.000us      87.041ms         1.23%      87.041ms       1.554ms            56  
+void deep_gemm::sm90_fp8_gemm_1d1d_impl<0u, 2048u, 5...         0.00%       0.000us         0.00%       0.000us       0.000us      81.432ms         1.15%      81.432ms       2.908ms            28  
+void deep_gemm::sm90_fp8_gemm_1d1d_impl<0u, 1024u, 5...         0.00%       0.000us         0.00%       0.000us       0.000us      76.729ms         1.09%      76.729ms       2.740ms            28  
+                                    aten::silu_backward         0.00%     516.380us         0.24%      30.646ms       1.095ms      67.100ms         0.95%      67.100ms       2.396ms            28  
+void at::native::vectorized_elementwise_kernel<8, at...         0.00%       0.000us         0.00%       0.000us       0.000us      67.100ms         0.95%      67.100ms       1.198ms            56  
+void deep_gemm::sm90_fp8_gemm_1d1d_impl<0u, 1024u, 8...         0.00%       0.000us         0.00%       0.000us       0.000us      61.886ms         0.88%      61.886ms     966.976us            64  
+void transformer_engine::normalization::rmsnorm_fwd_...         0.00%       0.000us         0.00%       0.000us       0.000us      61.614ms         0.87%      61.614ms     545.257us           113  
+                                  cudaStreamIsCapturing         0.01%     923.106us         0.01%     923.106us       0.589us      61.378ms         0.87%      61.378ms      39.194us          1566  
+void cutlass::device_kernel<flash::FlashAttnBwdPrepr...         0.00%       0.000us         0.00%       0.000us       0.000us      58.645ms         0.83%      58.645ms       2.094ms            28  
+void at::native::vectorized_elementwise_kernel<8, at...         0.00%       0.000us         0.00%       0.000us       0.000us      53.146ms         0.75%      53.146ms     474.521us           112  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      51.510ms         0.73%      51.510ms     134.492us           383  
+kernel_cutlass__quantize_tensorptrbf16_gmem_align1_o...         0.00%       0.000us         0.00%       0.000us       0.000us      50.452ms         0.72%      50.452ms     788.313us            64  
+                                    cudaLaunchKernelExC         4.23%     530.773ms         4.88%     612.190ms     609.145us      45.496ms         0.65%      45.502ms      45.276us          1005  
+void transformer_engine::normalization::rmsnorm_bwd_...         0.00%       0.000us         0.00%       0.000us       0.000us      43.403ms         0.62%      43.403ms     761.463us            57  
+void cutlass::device_kernel<flash::FlashAttnBwdPostp...         0.00%       0.000us         0.00%       0.000us       0.000us      41.158ms         0.58%      41.158ms       1.470ms            28  
+void cutlass::device_kernel<flash::FlashAttnBwdPostp...         0.00%       0.000us         0.00%       0.000us       0.000us      41.018ms         0.58%      41.018ms     732.466us            56  
+void deep_gemm::sm90_fp8_gemm_1d2d_impl<0u, 1024u, 5...         0.00%       0.000us         0.00%       0.000us       0.000us      38.765ms         0.55%      38.765ms     605.709us            64  
+void at::native::vectorized_elementwise_kernel<8, at...         0.00%       0.000us         0.00%       0.000us       0.000us      37.434ms         0.53%      37.434ms      76.709us           488  
+                                            aten::addmm         0.26%      32.393ms         0.44%      54.725ms      27.921us      21.316ms         0.30%      21.316ms      10.876us          1960  
+                                               aten::mm         0.11%      14.103ms         0.15%      18.535ms      18.914us       9.414ms         0.13%       9.414ms       9.606us           980  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       8.982ms         0.13%       8.982ms      70.173us           128  
+                     nvjet_tst_128x64_64x8_1x2_h_bz_TNT         0.00%       0.000us         0.00%       0.000us       0.000us       8.489ms         0.12%       8.489ms       9.474us           896  
+                     nvjet_tst_128x64_64x8_1x2_h_bx_NNT         0.00%       0.000us         0.00%       0.000us       0.000us       7.987ms         0.11%       7.987ms       6.339us          1260  
+void transformer_engine::normalization::rmsnorm_bwd_...         0.00%       0.000us         0.00%       0.000us       0.000us       5.711ms         0.08%       5.711ms     101.981us            56  
+                         Memcpy DtoD (Device -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us       4.915ms         0.07%       4.915ms       2.244us          2190  
+              nvjet_tst_192x128_64x5_1x2_h_bx_coopB_NNT         0.00%       0.000us         0.00%       0.000us       0.000us       4.717ms         0.07%       4.717ms      12.958us           364  
+                              Optimizer.step#AdamW.step         0.00%       0.000us         0.00%       0.000us       0.000us       2.718ms         0.04%       2.718ms       2.718ms             1  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       2.528ms         0.04%       2.528ms       6.448us           392  
+                                 aten::nll_loss_forward         0.05%       6.481ms         1.20%     151.213ms       1.181ms       2.500ms         0.04%       3.534ms      27.610us           128  
+void at::native::(anonymous namespace)::nll_loss_for...         0.00%       0.000us         0.00%       0.000us       0.000us       2.500ms         0.04%       2.500ms      19.529us           128  
+                    nvjet_tst_128x128_64x6_2x1_v_bx_NNT         0.00%       0.000us         0.00%       0.000us       0.000us       2.464ms         0.03%       2.464ms       9.780us           252  
+kernel_cutlass__quantize_vector_tensorptrbf16_gmem_a...         0.00%       0.000us         0.00%       0.000us       0.000us       2.382ms         0.03%       2.382ms      18.607us           128  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       2.263ms         0.03%       2.263ms       4.454us           508  
+void at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us       1.859ms         0.03%       1.859ms      16.166us           115  
+                               cudaPointerGetAttributes         0.00%      34.962us         0.00%      38.073us      19.036us       1.732ms         0.02%       1.732ms     865.810us             2  
+void at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       1.724ms         0.02%       1.724ms      20.525us            84  
+                         aten::embedding_dense_backward         0.00%     130.827us         0.39%      48.697ms      48.697ms       1.624ms         0.02%       1.675ms       1.675ms             1  
+                                            aten::lerp_         0.01%       1.013ms         0.02%       1.927ms       9.832us       1.528ms         0.02%       1.528ms       7.795us           196  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       1.345ms         0.02%       1.345ms      24.012us            56  
+                      profile.fp8.weight_gradient_total         0.00%       0.000us         0.00%       0.000us       0.000us       1.345ms         0.02%       1.345ms      24.012us            56  
+                               aten::linalg_vector_norm         0.02%       2.544ms         0.03%       4.308ms      21.977us       1.287ms         0.02%       1.287ms       6.567us           196  
+kernel_cutlass__quantize_vector_tensorptrf32_gmem_al...         0.00%       0.000us         0.00%       0.000us       0.000us       1.285ms         0.02%       1.285ms      11.471us           112  
+                                             aten::div_         0.01%     930.688us         0.01%       1.819ms       9.283us       1.243ms         0.02%       1.243ms       6.343us           196  
+void at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       1.243ms         0.02%       1.243ms       6.343us           196  
+void at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       1.137ms         0.02%       1.137ms       5.801us           196  
+void at::native::(anonymous namespace)::compute_grad...         0.00%       0.000us         0.00%       0.000us       0.000us       1.129ms         0.02%       1.129ms       1.129ms             1  
+                                             aten::mul_         0.01%       1.026ms         0.02%       1.905ms       9.719us       1.045ms         0.01%       1.045ms       5.330us           196  
+                                             aten::lerp         0.01%       1.306ms         0.02%       2.138ms      10.910us     999.924us         0.01%     999.924us       5.102us           196  
+                     nvjet_tst_64x128_64x8_2x1_v_bz_NTN         0.00%       0.000us         0.00%       0.000us       0.000us     925.030us         0.01%     925.030us      11.012us            84  
+                                           aten::gather         0.00%      22.343us         0.00%      38.004us      38.004us     789.441us         0.01%     789.441us     789.441us             1  
+void at::native::vectorized_gather_kernel<16, long>(...         0.00%       0.000us         0.00%       0.000us       0.000us     789.441us         0.01%     789.441us     789.441us             1  
+void at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us     775.012us         0.01%     775.012us       6.920us           112  
+              nvjet_tst_192x128_64x5_1x2_h_bx_coopB_TNT         0.00%       0.000us         0.00%       0.000us       0.000us     736.040us         0.01%     736.040us      13.144us            56  
+                                aten::nll_loss_backward         0.01%     759.993us         0.97%     121.193ms       1.894ms     698.113us         0.01%      23.124ms     361.310us            64  
+void at::native::(anonymous namespace)::nll_loss_bac...         0.00%       0.000us         0.00%       0.000us       0.000us     698.113us         0.01%     698.113us      10.908us            64  
+kernel_cutlass__quantize_vector_tensorptrf32_gmem_al...         0.00%       0.000us         0.00%       0.000us       0.000us     664.025us         0.01%     664.025us       5.929us           112  
+kernel_cutlass__quantize_vector_tensorptrf32_gmem_al...         0.00%       0.000us         0.00%       0.000us       0.000us     607.527us         0.01%     607.527us      10.849us            56  
+void at::native::(anonymous namespace)::CatArrayBatc...         0.00%       0.000us         0.00%       0.000us       0.000us     561.121us         0.01%     561.121us     561.121us             1  
+                                         cudaEventQuery         0.01%       1.126ms         0.01%       1.126ms       1.392us     546.338us         0.01%     546.338us       0.675us           809  
+kernel_cutlass__quantize_vector_tensorptrf32_gmem_al...         0.00%       0.000us         0.00%       0.000us       0.000us     435.902us         0.01%     435.902us       7.784us            56  
+kernel_cutlass__quantize_vector_tensorptrf32_gmem_al...         0.00%       0.000us         0.00%       0.000us       0.000us     397.092us         0.01%     397.092us       7.091us            56  
+void at::native::(anonymous namespace)::sum_and_scat...         0.00%       0.000us         0.00%       0.000us       0.000us     354.625us         0.01%     354.625us     354.625us             1  
+                    nvjet_tst_128x128_64x6_2x1_v_bx_TNT         0.00%       0.000us         0.00%       0.000us       0.000us     281.791us         0.00%     281.791us      10.064us            28  
+                                            aten::clamp         0.01%       1.416ms         0.02%       2.359ms      12.036us     269.181us         0.00%     269.181us       1.373us           196  
+void at::native::vectorized_elementwise_kernel<8, at...         0.00%       0.000us         0.00%       0.000us       0.000us     269.181us         0.00%     269.181us       1.373us           196  
+                                    aten::_foreach_mul_         0.00%     227.579us         0.00%     348.438us     174.219us     238.465us         0.00%     238.465us     119.233us             2  
+void at::native::(anonymous namespace)::multi_tensor...         0.00%       0.000us         0.00%       0.000us       0.000us     238.465us         0.00%     238.465us      29.808us             8  
+                                aten::_foreach_addcdiv_         0.00%     110.649us         0.00%     171.183us     171.183us     214.272us         0.00%     214.272us     214.272us             1  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 12.553s
+Self CUDA time total: 7.053s
+

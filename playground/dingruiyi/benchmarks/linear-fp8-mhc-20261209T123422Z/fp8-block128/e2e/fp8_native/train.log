@@ -1,0 +1,11 @@
+[transformers] You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour
+global_batch=512 lr_cycle_steps=300 lr_min_ratio=0.05 shuffle=true workers_per_rank=8 train_tokens=10255324043 samples_per_epoch=10014965 gradient_checkpointing=true fp8=true
+fp8_backend=deepgemm-block128 fp8_linears=197 fp8_skipped_linears=[]
+Warning: please use at least NVCC 12.9 for the best DeepGEMM performance
+[transformers] Casting fp32 inputs back to torch.bfloat16 for flash-attn compatibility.
+step=1 loss=11.038339 elapsed=43.85s  step_time=43.8497s muon_lr=0.02 adam_lr=0.0003 gpu_peak_gib=112.17 below_3.2=0/6
+step=2 loss=10.314621 elapsed=56.05s  step_time=12.1995s muon_lr=0.019999475619 adam_lr=0.000299992134284 gpu_peak_gib=116.67 below_3.2=0/6
+step=3 loss=9.636703 elapsed=68.26s  step_time=12.2096s muon_lr=0.0199979025337 adam_lr=0.000299968538006 gpu_peak_gib=116.67 below_3.2=0/6
+step=4 loss=9.215424 elapsed=80.75s  step_time=12.4510s muon_lr=0.0199952809179 adam_lr=0.000299929213769 gpu_peak_gib=116.67 below_3.2=0/6
+profile_saved=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/benchmarks/linear-fp8-mhc-20261209T123422Z/fp8-block128/e2e/fp8_native
+step=5 loss=9.031700 elapsed=103.54s  step_time=12.2139s muon_lr=0.0199916110611 adam_lr=0.000299874165916 gpu_peak_gib=116.67 below_3.2=0/6

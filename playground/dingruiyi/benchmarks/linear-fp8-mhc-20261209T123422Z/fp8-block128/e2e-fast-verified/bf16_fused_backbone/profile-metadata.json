@@ -1,0 +1,11 @@
+{
+  "profile_step": 4,
+  "profile_common_loss": false,
+  "profile_fused_backbone": true,
+  "fp8": false,
+  "fp8_backend": null,
+  "train_source_sha256": "438625550aa3e742c435f129ea8c2d166b17a3b7b09673da5a672d404c50618f",
+  "peak_allocated_bytes": 69867774464,
+  "peak_reserved_bytes": 74272735232,
+  "note": "Device times are kernel durations and may overlap; profile step is excluded from steady-state timing."
+}
