@@ -24,6 +24,9 @@ BASELINE = os.environ.get("E053_BASELINE", "0") == "1"
 DATA_PIPELINE = os.environ.get("E053_DATA_PIPELINE", "default")
 ENGRAM_UPDATE = os.environ.get("E053_ENGRAM_UPDATE", "default")
 FUSE_OWNER = ENGRAM_UPDATE != "default"
+EARLY_ENGRAM = os.environ.get("E053_ENGRAM_EARLY", "0") == "1"
+INDEX32 = os.environ.get("E053_ENGRAM_INT32", "0") == "1"
+ROUTE_TIMING = os.environ.get("E053_ENGRAM_TIMING", "0") == "1"
 FUSE_CLIENT = os.environ.get("E053_ENGRAM_CLIENT", "0") == "1"
 ASYNC_METRICS = os.environ.get("E053_ASYNC_METRICS", "0") == "1"
 ROUTED_TRIGRAMS = DATA_PIPELINE in ("routed", "routed-gradients", "routed-async")
@@ -55,7 +58,7 @@ def routed_trigram(shard, n, route):
     ids, positions, inverse, *gradient_route = route.packed.split(route.sizes)
     client_groups = gradient_route.pop(0) if FUSE_CLIENT else None
     return shard.prepacked(n, ids, positions, inverse, route.send, route.recv, *gradient_route,
-                           fuse_owner=FUSE_OWNER, client_groups=client_groups)
+                           fuse_owner=FUSE_OWNER, client_groups=client_groups, early=EARLY_ENGRAM)
 
 
 def reference_rank_micro(rank, micro):
@@ -108,6 +111,10 @@ def make_model():
         shard = shard_cls(ROWS, DIM, dist.group.WORLD, net.device, 701)
         with torch.no_grad():
             shard.weight.zero_()
+    if EARLY_ENGRAM:
+        from model.e053.overlap import bind_engram
+
+        bind_engram(model.overlap_id, shard)
     if os.environ.get("COMPILE", "1") == "1":
         if net.STAGED_BACKWARD:
             model.compile_stages()
@@ -139,7 +146,7 @@ def warm_shapes(checks):
                 tokens[:, ::512] = 50256
                 ids = torch.from_numpy(tokens[net.rank]).to(device=net.device, dtype=torch.int64)
                 route = plan_trigram_route(tokens[:, :n], ROWS, net.rank, coalesce=COALESCE_TRIGRAMS,
-                                           fuse_owner=FUSE_OWNER, fuse_client=FUSE_CLIENT)
+                                           fuse_owner=FUSE_OWNER, fuse_client=FUSE_CLIENT, index32=INDEX32)
                 route = route._replace(packed=route.packed.to(net.device))
             else:
                 ids = torch.randint(0, 4096, (n+1,), device=net.device)
@@ -228,13 +235,42 @@ def main():
     parser.add_argument('--verify', action='store_true')
     parser.add_argument('--benchmark', action='store_true')
     parser.add_argument('--profile-step', type=int)
+    parser.add_argument("--pair", type=Path)
+    parser.add_argument("--validator", action="store_true")
+    parser.add_argument("--target-loss", type=float, default=3.28)
+    parser.add_argument("--checkpoint-every", type=int, default=1)
+    parser.add_argument("--pending-checkpoints", type=int, default=2)
+    parser.add_argument("--keep-checkpoints", type=int, default=0)
+    parser.add_argument("--validation-timeout", type=float, default=7200)
+    parser.add_argument("--validation-tokens", type=int)
     args = parser.parse_args()
     directory = args.directory
     setup = time.perf_counter()
     schedule = net.training_schedule
     ending = min((25 if args.benchmark else args.steps) or schedule.total_steps, schedule.total_steps)
-    checks = set() if args.benchmark else {s for s in map(int, args.checks.split(',')) if 0 < s <= ending} | {ending}
-    if not args.verify and not args.steps and not args.benchmark:
+    checks = set() if args.benchmark or args.pair else {s for s in map(int, args.checks.split(',')) if 0 < s <= ending} | {ending}
+    if args.pair:
+        from .async_checkpoint import AsyncCheckpoints, read_json, validate_loop, write_json
+
+        if args.validation_tokens is not None:
+            net.args.val_tokens = args.validation_tokens
+        if args.validator:
+            trainer = read_json(args.pair / "trainer.json")
+            if Path(net.args.val_files).resolve() != Path(trainer["val_file"]):
+                raise RuntimeError("Validator dataset differs from the trainer's validation split")
+            model, shard = make_model()
+            manager = net.TrainingManager(model)
+            validate_loop(args.pair, trainer, model, shard, manager, schedule, evaluate, args)
+            return
+        if net.rank == 0:
+            write_json(args.pair / "trainer.json", dict(
+                master_addr=os.environ["MASTER_ADDR"],
+                master_port=int(os.environ["MASTER_PORT"]), gpus=net.world_size,
+                main_steps=schedule.scheduled_iterations, data=str(Path(net.args.data_path).resolve()),
+                val_file=str(Path(net.args.val_files).resolve()),
+                validation_tokens=net.args.val_tokens, target_loss=args.target_loss,
+            ))
+    if not args.pair and not args.verify and not args.steps and not args.benchmark:
         warm_shapes(checks)
         gc.collect()
         torch.cuda.empty_cache()
@@ -245,6 +281,8 @@ def main():
     manager = net.TrainingManager(model)
     row_opt = RowRMS(shard, fused=FUSED_ROWS, steps=schedule.total_steps, fuse_owner=FUSE_OWNER)
     row_stream = torch.cuda.Stream(device=net.device) if ENGRAM_UPDATE == "fused-overlap" else None
+    checkpoints = (AsyncCheckpoints(args.pair, net.device, args.checkpoint_every,
+                                    args.pending_checkpoints, args.validation_timeout) if args.pair else None)
     def log(s):
         if net.rank == 0:
             print(s, flush=True)
@@ -256,6 +294,7 @@ def main():
                 baseline=BASELINE, prefetch=PREFETCH, packed_trigram=PACKED_TRIGRAMS, fused_rows=FUSED_ROWS, batched_muon=net.BATCHED_MUON,
                 bucket_replicated=net.BUCKET_REPLICATED, overlap=net.OVERLAP, data_pipeline=DATA_PIPELINE,
                 async_metrics=ASYNC_METRICS, engram_update=ENGRAM_UPDATE, engram_client=FUSE_CLIENT,
+                engram_early=EARLY_ENGRAM, engram_int32=INDEX32, engram_timing=ROUTE_TIMING,
                 fp8_transpose=not BASELINE and os.environ.get("E053_TRANSPOSE") == "1",
                 fp8_mlp=net.mlp_linear is not None, fp8_attention=net.attn_linear is not torch.nn.functional.linear,
                 benchmark=args.benchmark, compiled=os.environ.get("COMPILE","1")=="1", flash_attention=int(os.environ.get("E051_FA","3")),
@@ -286,7 +325,7 @@ def main():
                                      net.device, rows=ROWS if PACKED_TRIGRAMS or ROUTED_TRIGRAMS else None,
                                      route=ROUTED_TRIGRAMS, coalesce=COALESCE_TRIGRAMS,
                                      async_transfer=DATA_PIPELINE == "routed-async",
-                                     fuse_owner=FUSE_OWNER, fuse_client=FUSE_CLIENT)
+                                     fuse_owner=FUSE_OWNER, fuse_client=FUSE_CLIENT, index32=INDEX32)
     else:
         train_data = net.distributed_data_generator(
             net.args.train_files, TRAINING_STAGES[0].batch_size, 896,
@@ -303,6 +342,11 @@ def main():
     named = dict(model.named_parameters())
     sampler = HeadSampler(model.vocab_size, net.device, net.rank)
     pending = None
+    route_timing = None
+    if ROUTE_TIMING:
+        from .route_timing import Timing
+
+        route_timing = shard.timing = Timing()
     if ASYNC_METRICS:
         host_losses = [torch.empty((), dtype=torch.float32, pin_memory=True) for _ in range(2)]
         metric_events = [torch.cuda.Event(enable_timing=True) for _ in range(2)]
@@ -328,16 +372,26 @@ def main():
         pending = None
 
     for index in range(ending):
+        if checkpoints is not None and checkpoints.before_step(index + 1):
+            if pending is not None:
+                finish_pending()
+            break
         profiling = index + 1 == args.profile_step
         if profiling:
             profile = torch.profiler.profile(activities=[
                 torch.profiler.ProfilerActivity.CPU, torch.profiler.ProfilerActivity.CUDA,
             ])
             profile.__enter__()
+        if route_timing is not None:
+            route_timing.start(index + 1)
         manager.advance_schedule(index)
         vals = torch.zeros((), device=net.device)
         if PREFETCH:
+            if route_timing is not None:
+                route_timing.mark("input_request")
             packed, overflow, row_keys = next(train_data)
+            if route_timing is not None:
+                route_timing.mark("inputs_ready")
             n = manager.batch_size // 4
         for micro in range(net.grad_accum_steps):
             if PREFETCH:
@@ -358,7 +412,11 @@ def main():
             else:
                 phrase = trigram(shard, x, True)
             loss = model(x, labels, cu, bi, manager.get_forward_args(), phrase, candidates)
+            if route_timing is not None:
+                route_timing.mark("bwd_enter")
             (loss * net.grad_scale).backward()
+            if route_timing is not None:
+                route_timing.mark("bwd_return")
             vals += loss.detach() / (net.grad_accum_steps * y.numel())
             tokens += y.numel() * net.world_size
         if pending is not None:
@@ -385,6 +443,8 @@ def main():
         if net.world_size > 1:
             dist.all_reduce(vals, op=dist.ReduceOp.AVG)
         step = index + 1
+        if route_timing is not None:
+            route_timing.mark("step_end")
         if ASYNC_METRICS:
             slot = index % 2
             host_losses[slot].copy_(vals, non_blocking=True)
@@ -402,6 +462,9 @@ def main():
             now = time.perf_counter()
             emit(step, tokens, train_loss, now - start, now - previous)
             previous = now
+        if checkpoints is not None:
+            checkpoints.save(step, tokens, model, shard, averaged, final=step == ending)
+            continue
         if step not in checks:
             continue
         if step == schedule.total_steps:
@@ -438,6 +501,10 @@ def main():
         if ASYNC_METRICS:
             previous_event = torch.cuda.Event(enable_timing=True)
             previous_event.record()
+    if checkpoints is not None:
+        checkpoints.finish()
+    if route_timing is not None:
+        route_timing.save(directory / f"engram-timing-rank-{net.rank}.json")
     if args.benchmark:
         import statistics
 

@@ -82,7 +82,14 @@ grad_scale = 1 / grad_accum_steps # consistent grad magnitudes between different
 assert torch.cuda.is_available()
 device = torch.device("cuda", int(os.environ["LOCAL_RANK"]))
 torch.cuda.set_device(device)
-dist.init_process_group(backend="nccl", device_id=device)
+async_timeout = os.environ.get("E053_ASYNC_TIMEOUT")
+if async_timeout:
+    from datetime import timedelta
+
+    dist.init_process_group(backend="nccl", device_id=device,
+                            timeout=timedelta(seconds=float(async_timeout) + 60))
+else:
+    dist.init_process_group(backend="nccl", device_id=device)
 dist.barrier()
 master_process = (rank == 0) # this process will do logging, checkpointing etc.
 

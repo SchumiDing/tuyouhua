@@ -2,6 +2,7 @@
 
 import torch
 from torch import nn
+import torch.distributed as dist
 from torch.distributed.nn.functional import all_to_all_single
 from torch.nn import functional as F
 
@@ -71,6 +72,7 @@ class _OwnerRows(torch.autograd.Function):
             raise RuntimeError("Fused owner gradients require one backward per optimizer step")
         keys, slots = ctx.saved_tensors
         shard.pending_rows = keys, slots, grad
+        shard.mark("bwd_alltoall_return")
         return None, None, None, None, None
 
 
@@ -78,17 +80,44 @@ class RoutedRows(RowShard):
     """Use CPU-planned row IDs and NCCL only for the values and their gradients."""
 
     pending_rows = None
+    pending_exchange = None
+    client_route = None
+    timing = None
 
-    def prepacked(self, n, owner_keys, positions, inverse, send, recv, *gradient_route, fuse_owner=False, client_groups=None):
-        if fuse_owner:
+    def mark(self, label):
+        if self.timing is not None:
+            self.timing.mark(label)
+
+    def launch_gradient_exchange(self, grad_bigram):
+        from model.kernel.e053.trigram_route import reduce_client_rows
+
+        offsets, groups, send, recv, keys, slots = self.client_route
+        self.client_route = None
+        grad = grad_bigram.reshape(-1, 6, 128).sum(dim=1)
+        packed = reduce_client_rows(grad, sum(send), offsets, groups)
+        owner_grad = packed.new_empty((sum(recv), 128))
+        self.mark("bwd_alltoall_launch")
+        work = dist.all_to_all_single(owner_grad, packed, recv, send, self.group, async_op=True)
+        self.pending_rows = keys, slots, owner_grad
+        self.pending_exchange = work, packed
+
+    def prepacked(self, n, owner_keys, positions, inverse, send, recv, *gradient_route, fuse_owner=False, client_groups=None, early=False):
+        if early:
+            from model.kernel.e053.trigram_route import gather_owner_rows
+
+            local = gather_owner_rows(self.weight, owner_keys)
+            self.client_route = (inverse, client_groups, send, recv, *gradient_route)
+        elif fuse_owner:
             local = _OwnerRows.apply(self.weight, owner_keys, *gradient_route, self)
         elif gradient_route:
             local = _PlannedEmbedding.apply(self.weight, owner_keys, *gradient_route)
         else:
             local = F.embedding(owner_keys, self.weight, sparse=True).to(torch.bfloat16)
+        self.mark("fwd_alltoall_enter")
         fetched = all_to_all_single(
             local.new_empty(sum(send), local.size(1)), local, send, recv, self.group,
         )
+        self.mark("fwd_alltoall_exit")
         if client_groups is not None:
             from model.kernel.e053.trigram_route import expand_rows
 
@@ -111,6 +140,12 @@ class RowRMS(ReferenceRowRMS):
             from model.kernel.e053.row_rms import update_owner_rows
 
             shard = self.shard
+            if shard.pending_exchange is not None:
+                work, _source = shard.pending_exchange
+                shard.mark("bwd_alltoall_wait")
+                work.wait()
+                shard.pending_exchange = None
+                shard.mark("bwd_alltoall_waited")
             keys, slots, grad = shard.pending_rows
             stream = torch.cuda.current_stream(shard.weight.device)
             for tensor in (keys, slots, grad):

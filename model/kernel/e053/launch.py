@@ -24,7 +24,7 @@ def launch(operation, tensors, scalars=(), constants=()):
 
     device = tensors[0].device
     stream = torch.cuda.current_stream(device).cuda_stream
-    key = operation, device, constants
+    key = operation, device, constants, tuple(t.dtype for t in tensors)
     kernel = _compiled.get(key)
     if kernel is None:
         with _compile_lock:

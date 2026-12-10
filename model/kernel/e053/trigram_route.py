@@ -70,10 +70,7 @@ class _ExpandRows(torch.autograd.Function):
     @staticmethod
     def backward(ctx, gradient):
         offsets, positions = ctx.saved_tensors
-        reduced = gradient.new_empty((ctx.rows, gradient.size(1)))
-        if ctx.rows:
-            launch(_launch_reduce, (gradient.contiguous(), offsets, positions, reduced))
-        return reduced, None, None, None
+        return reduce_client_rows(gradient, ctx.rows, offsets, positions), None, None, None
 
 
 def expand_rows(fetched, mapping, offsets, positions):
@@ -85,3 +82,10 @@ def gather_owner_rows(weight, keys):
     if keys.numel():
         launch(_launch_gather, (weight, keys, rows), constants=(128, False))
     return rows
+
+
+def reduce_client_rows(gradient, rows, offsets, positions):
+    reduced = gradient.new_empty((rows, gradient.size(1)))
+    if rows:
+        launch(_launch_reduce, (gradient.contiguous(), offsets, positions, reduced))
+    return reduced
