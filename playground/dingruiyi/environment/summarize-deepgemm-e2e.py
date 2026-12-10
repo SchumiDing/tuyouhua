@@ -121,16 +121,21 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('root', type=Path)
     parser.add_argument('--baseline', choices=('bf16_native', 'bf16_fused_backbone'), default='bf16_native')
+    parser.add_argument('--baseline-root', type=Path)
+    parser.add_argument('--target-speedup', type=float, default=1.5)
     args = parser.parse_args()
     root = args.root
     runs = ['fp8_native']
+    baseline_root = args.baseline_root or root
     runs.extend(run for run in ('bf16_native', 'bf16_fused_backbone')
-                if run == args.baseline or (root / run / 'profile-metadata.json').is_file())
-    result = {run: run_summary(root / run) for run in runs}
+                if run == args.baseline or (baseline_root / run / 'profile-metadata.json').is_file())
+    result = {run: run_summary((root if run == 'fp8_native' else baseline_root) / run) for run in runs}
     baseline_seconds = result[args.baseline]['median_seconds']
     result['baseline'] = args.baseline
+    result['baseline_root'] = str(baseline_root)
     result['speedup'] = baseline_seconds / result['fp8_native']['median_seconds']
-    result['target_seconds'] = baseline_seconds * 2 / 3
+    result['target_speedup'] = args.target_speedup
+    result['target_seconds'] = baseline_seconds / args.target_speedup
     result['target_met'] = result['fp8_native']['median_seconds'] <= result['target_seconds']
     (root / 'e2e-summary.json').write_text(json.dumps(result, indent=2) + '\n')
     print(f"FP8 speedup: {result['speedup']:.4f}x, target {result['target_seconds']:.4f}s/step, "

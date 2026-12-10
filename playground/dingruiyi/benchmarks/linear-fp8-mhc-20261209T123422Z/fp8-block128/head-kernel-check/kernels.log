@@ -1,0 +1,11 @@
+Warning: please use at least NVCC 12.9 for the best DeepGEMM performance
+deepgemm_block128=pass m=145 n=273 k=257 dtype=torch.bfloat16 rel_l2=0.00074
+deepgemm_block128=pass m=145 n=273 k=257 dtype=torch.float32 rel_l2=0.00013
+deepgemm_block128=pass m=256 n=512 k=640 dtype=torch.bfloat16 rel_l2=0.00071
+deepgemm_block128=pass m=256 n=512 k=640 dtype=torch.float32 rel_l2=0.00013
+deepgemm_linear_forward=pass rel_l2=0.00071
+deepgemm_linear_dx=pass rel_l2=0.00067
+deepgemm_linear_dw=pass rel_l2=0.00012
+cute_cross_entropy=pass vocab=273
+cute_cross_entropy=pass vocab=50257
+fp8_vocabulary_loss_backward=pass

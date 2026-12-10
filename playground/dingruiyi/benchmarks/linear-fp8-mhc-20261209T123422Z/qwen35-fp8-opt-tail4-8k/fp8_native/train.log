@@ -1,0 +1,2 @@
+Detected NVIDIA Hopper (sm90) with Triton 3.5.1. Triton 3.9.0 or newer is recommended for Hopper and Blackwell. Please consider upgrading Triton.
+[transformers] You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour

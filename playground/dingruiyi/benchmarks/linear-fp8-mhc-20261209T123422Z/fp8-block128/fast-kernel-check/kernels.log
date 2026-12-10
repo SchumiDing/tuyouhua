@@ -14,3 +14,4 @@ flashinfer_rope_forward_backward=pass rotary_dim=32
 qwen35_rmsnorm_forward_backward=pass gated=False
 Detected NVIDIA Hopper (sm90) with Triton 3.5.1. Triton 3.9.0 or newer is recommended for Hopper and Blackwell. Please consider upgrading Triton.
 qwen35_rmsnorm_forward_backward=pass gated=True
+fp8_checkpoint_forward_only=pass

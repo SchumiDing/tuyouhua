@@ -23,6 +23,7 @@ GRADIENT_CHECKPOINTING=true
 FP8=false                    # FP8 linear GEMMs with FP32 master weights.
 FP8_BACKEND=deepgemm-block128 # Uses Hopper 128x128 FP8 when FP8=true.
 FP8_LOSS_CHUNK_SIZE=8192
+FLASH_QLA="${FLASH_QLA:-false}" # Optional Gated DeltaNet backend for Qwen3.5.
 EXPERIMENT_RUNTIME='/opt/qwen-pretrain/experimental-overlay'
 EXTRA_KERNELS_RUNTIME='/opt/qwen-pretrain/fp8-extras-overlay'
 TORCHAO_RUNTIME='/opt/qwen-pretrain/torchao015-overlay'
@@ -69,6 +70,12 @@ if [[ "$selected_fp8" == true || "$model_runtime" == 1 ]]; then
     if [[ "$selected_fp8" == true && -d "$TORCHAO_RUNTIME" ]]; then
         export PYTHONPATH="$TORCHAO_RUNTIME:$PYTHONPATH"
     fi
+fi
+if [[ "$FLASH_QLA" == true ]]; then
+    FLASH_QLA_RUNTIME='/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-flashqla-cu128'
+    [[ -d "$FLASH_QLA_RUNTIME/flash_qla" ]] || { printf '%s\n' "Missing FlashQLA overlay: $FLASH_QLA_RUNTIME" >&2; exit 2; }
+    export FLA_FLASH_QLA=1
+    export PYTHONPATH="$FLASH_QLA_RUNTIME${PYTHONPATH:+:$PYTHONPATH}"
 fi
 args=(--model-config "$MODEL_CONFIG" --lr-scheduler-config "$LR_SCHEDULER_CONFIG"
       --data "$DATA" --output-dir "$OUTPUT_DIR" --batch-size "$BATCH_SIZE"

@@ -70,9 +70,12 @@ def main():
     p.add_argument('--expected-shards', type=int, default=103, help='Set to 0 for other datasets')
     p.add_argument('--lr-cycle-steps', type=int, default=None, help='Override the scheduler configuration')
     p.add_argument('--gradient-checkpointing', action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument('--uncheckpointed-tail-layers', type=int, default=0)
     p.add_argument('--mhc-checkpoint-group-size', type=int, default=None)
     p.add_argument('--fp8', action=argparse.BooleanOptionalAction, default=False)
     p.add_argument('--fused-backbone', action='store_true')
+    p.add_argument('--fp8-fused-loss', action='store_true')
+    p.add_argument('--fp8-skip-checkpoint-transpose', action='store_true')
     p.add_argument('--fp8-loss-chunk-size', type=int, default=8192)
     p.add_argument('--fp8-backend', choices=('torchao', 'deepgemm-block128', 'deepgemm-block128-fused',
                                            'deepgemm-block128-fast'),
@@ -126,9 +129,11 @@ def main():
         raise ValueError('seq-len exceeds model context length')
     model.fused_loss = LigerFusedLinearCrossEntropyLoss(accum_dtype=torch.float32)
     model.forward = MethodType(fused_forward, model)
+    if args.fp8_fused_loss and not args.fp8:
+        p.error('--fp8-fused-loss requires --fp8')
     if args.fp8:
         from fp8 import enable_fp8
-        model = enable_fp8(model, args.fp8_loss_chunk_size, backend=args.fp8_backend)
+        model = enable_fp8(model, args.fp8_loss_chunk_size, backend=args.fp8_backend, fused_loss=args.fp8_fused_loss)
     if args.fused_backbone and not (args.fp8 and args.fp8_backend in ('deepgemm-block128-fused', 'deepgemm-block128-fast')):
         from model.kernel.qwen3_bf16 import enable_fused_backbone
 
@@ -137,8 +142,22 @@ def main():
     model = model.to(device)
     if model.config._attn_implementation != 'flash_attention_3':
         raise RuntimeError('FlashAttention-3 was not enabled')
+    checkpoint_options = {'use_reentrant': False}
+    if args.fp8_skip_checkpoint_transpose:
+        if (model_config.get('mhc') or
+                not (args.gradient_checkpointing and args.fp8 and args.fp8_backend.startswith('deepgemm-block128'))):
+            p.error('--fp8-skip-checkpoint-transpose requires standard DeepGEMM FP8 with gradient checkpointing')
+        from model.kernel.fp8_block128_deepgemm import checkpoint_contexts
+
+        checkpoint_options['context_fn'] = checkpoint_contexts
     if args.gradient_checkpointing:
-        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs=checkpoint_options)
+    if args.uncheckpointed_tail_layers:
+        if (not args.gradient_checkpointing or model_config.get('mhc')
+                or not 0 < args.uncheckpointed_tail_layers < len(model.model.layers)):
+            p.error('--uncheckpointed-tail-layers requires a checkpointed standard backbone with a shorter tail')
+        for layer in model.model.layers[-args.uncheckpointed_tail_layers:]:
+            layer.gradient_checkpointing = False
     if model.is_gradient_checkpointing != args.gradient_checkpointing:
         raise RuntimeError('Unexpected gradient checkpointing state')
     model = DDP(model, device_ids=[local_rank])
@@ -179,6 +198,8 @@ def main():
         if args.fp8:
             print(f'fp8_backend={args.fp8_backend} fp8_linears={model.module.fp8_linears} '
                   f'fp8_skipped_linears={model.module.fp8_skipped_linears}', flush=True)
+        if args.uncheckpointed_tail_layers:
+            print(f'uncheckpointed_tail_layers={args.uncheckpointed_tail_layers}', flush=True)
     step, streak = 0, 0
     train_start = time.monotonic()
     try:

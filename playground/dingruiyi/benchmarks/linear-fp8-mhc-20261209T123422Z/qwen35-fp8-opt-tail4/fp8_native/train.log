@@ -1,0 +1,80 @@
+Detected NVIDIA Hopper (sm90) with Triton 3.5.1. Triton 3.9.0 or newer is recommended for Hopper and Blackwell. Please consider upgrading Triton.
+[transformers] You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour
+global_batch=512 lr_cycle_steps=300 lr_min_ratio=0.05 shuffle=true workers_per_rank=8 train_tokens=10255324043 samples_per_epoch=10014965 gradient_checkpointing=true fp8=true
+fp8_backend=deepgemm-block128-fast fp8_linears=187 fp8_skipped_linears=[]
+uncheckpointed_tail_layers=4
+Warning: please use at least NVCC 12.9 for the best DeepGEMM performance
+[rank0]: Traceback (most recent call last):
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/environment/profile-fp8-train.py", line 293, in <module>
+[rank0]:     exec(compile(source, str(ROOT / 'train.py'), 'exec'), namespace)
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/train.py", line 282, in <module>
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/train.py", line 226, in main
+[rank0]:     opt.step()
+[rank0]:                
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/parallel/distributed.py", line 1661, in forward
+[rank0]:     else self._run_ddp_forward(*inputs, **kwargs)
+[rank0]:          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/parallel/distributed.py", line 1487, in _run_ddp_forward
+[rank0]:     return self.module(*inputs, **kwargs)  # type: ignore[index]
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/fp8.py", line 71, in _block128_fused_loss_forward
+[rank0]:     return vocabulary_loss(hidden.flatten(0, -2), model.lm_head.weight, labels.flatten(), model.fp8_loss_chunk_size)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/fp8_head.py", line 135, in vocabulary_loss
+[rank0]:     return _VocabularyLoss.apply(hidden, weight, labels, chunk_size)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/autograd/function.py", line 581, in apply
+[rank0]:     return super().apply(*args, **kwargs)  # type: ignore[misc]
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/fp8_head.py", line 118, in forward
+[rank0]:     logits = block._mm(q, w, rows, ws, torch.bfloat16)
+[rank0]:              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/fp8_block128_deepgemm.py", line 226, in _mm
+[rank0]:     out = torch.empty((a.shape[0], b.shape[0]), dtype=output_dtype, device=a.device)
+[rank0]:           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]: torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 1.54 GiB. GPU 0 has a total capacity of 139.80 GiB of which 971.06 MiB is free. Including non-PyTorch memory, this process has 138.85 GiB memory in use. Of the allocated memory 135.54 GiB is allocated by PyTorch, and 2.17 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+E1210 01:34:30.229000 424670 torch/distributed/elastic/multiprocessing/api.py:882] failed (exitcode: 1) local_rank: 0 (pid: 424675) of binary: /opt/qwen-pretrain/venv/bin/python
+Traceback (most recent call last):
+  File "/opt/qwen-pretrain/venv/bin/torchrun", line 8, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/errors/__init__.py", line 357, in wrapper
+    return f(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/run.py", line 936, in main
+    run(args)
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/run.py", line 927, in run
+    elastic_launch(
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/launcher/api.py", line 156, in __call__
+    return launch_agent(self._config, self._entrypoint, list(args))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/launcher/api.py", line 293, in launch_agent
+    raise ChildFailedError(
+torch.distributed.elastic.multiprocessing.errors.ChildFailedError: 
+============================================================
+/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/environment/profile-fp8-train.py FAILED
+------------------------------------------------------------
+Failures:
+  <NO_OTHER_FAILURES>
+------------------------------------------------------------
+Root Cause (first observed failure):
+[0]:
+  time      : 2026-12-10_01:34:30
+  host      : qwen3-cudagraph-h200-1209--7970ad897904-affcjjz7id
+  rank      : 0 (local_rank: 0)
+  exitcode  : 1 (pid: 424675)
+  error_file: <N/A>
+  traceback : To enable traceback see: https://pytorch.org/docs/stable/elastic/errors.html
+============================================================

@@ -138,11 +138,85 @@ def test_qwen35_norms():
         print(f'qwen35_rmsnorm_forward_backward=pass {gated=}', flush=True)
 
 
+if '--head-check' in sys.argv:
+    from model.kernel.fp8_head import cross_entropy_gradient, vocabulary_loss
+
+    for vocab in (273, 50257):
+        logits = torch.randn(73, (vocab + 127) // 128 * 128, device='cuda', dtype=torch.bfloat16)
+        labels = torch.randint(vocab, (73,), device='cuda')
+        labels[0], labels[1] = -100, vocab - 1
+        count = (labels != -100).sum()
+        ref = logits[:, :vocab].float().requires_grad_()
+        loss = torch.nn.functional.cross_entropy(ref, labels)
+        expected, = torch.autograd.grad(loss, ref)
+        actual = cross_entropy_gradient(logits, labels, count, vocab) / count
+        torch.testing.assert_close(loss, actual, rtol=1e-5, atol=1e-6)
+        torch.testing.assert_close(expected.bfloat16(), logits[:, :vocab], rtol=0.01, atol=1e-6)
+        assert logits[:, vocab:].count_nonzero() == 0
+        print(f'cute_cross_entropy=pass {vocab=}', flush=True)
+    x = torch.randn(193, 256, device='cuda', dtype=torch.bfloat16, requires_grad=True)
+    weight = torch.randn(273, 256, device='cuda', requires_grad=True)
+    labels = torch.randint(273, (193,), device='cuda')
+    labels[0] = -100
+    ref_loss = sum(torch.nn.functional.cross_entropy(linear(a, weight).float(), b, reduction='sum')
+                   for a, b in zip(x.split(128), labels.split(128))) / (labels != -100).sum()
+    loss = vocabulary_loss(x, weight, labels, 128)
+    torch.testing.assert_close(loss, ref_loss)
+    for a, b in zip(torch.autograd.grad(loss, (x, weight)), torch.autograd.grad(ref_loss, (x, weight))):
+        assert (a.float() - b.float()).norm() / b.float().norm() < 0.01
+    print('fp8_vocabulary_loss_backward=pass', flush=True)
+    sys.exit()
+
+
 if '--fast-check' in sys.argv:
+    from torch.utils.checkpoint import checkpoint
+
+    from model.kernel.fp8_block128_deepgemm import checkpoint_contexts
+
     test_swiglu()
     test_rope(128)
     test_rope(32)
     test_qwen35_norms()
+    x = torch.randn(193, 384, dtype=torch.bfloat16, device='cuda', requires_grad=True)
+    w = torch.randn(256, 384, device='cuda', requires_grad=True)
+    ref = linear(x, w)
+    result = checkpoint(linear, x, w, use_reentrant=False, context_fn=checkpoint_contexts)
+    torch.testing.assert_close(result, ref, atol=0, rtol=0)
+    for a, b in zip(torch.autograd.grad(result.sum(), (x, w)), torch.autograd.grad(ref.sum(), (x, w))):
+        torch.testing.assert_close(a, b, atol=0, rtol=0)
+    print('fp8_checkpoint_forward_only=pass', flush=True)
+    sys.exit()
+
+
+if '--qwen35-dw' in sys.argv:
+    import deep_gemm
+
+    original = deep_gemm.get_num_sms()
+    tokens = 512 * 1024
+    try:
+        for width_out, width_in in ((6144, 1024), (5632, 1024), (1024, 2816), (1024, 2048)):
+            a = torch.empty((width_out, tokens), dtype=torch.float8_e4m3fn, device='cuda')
+            b = torch.empty((width_in, tokens), dtype=torch.float8_e4m3fn, device='cuda')
+            a.view(torch.uint8).fill_(0x30)
+            b.view(torch.uint8).fill_(0x38)
+            sa = torch.ones((tokens // 128, width_out), device='cuda').T
+            sb = torch.ones((tokens // 128, width_in), device='cuda').T
+            out = torch.empty((width_out, width_in), device='cuda')
+            swapped = torch.empty((width_in, width_out), device='cuda')
+            times = []
+            for sms in (original, 128, 120, 112, 104):
+                deep_gemm.set_num_sms(sms)
+                normal = measure(lambda: gemm(a, b, sa, sb, out))
+
+                def transpose():
+                    return gemm(b, a, sb, sa, swapped).T.contiguous()
+
+                transposed = measure(transpose)
+                torch.testing.assert_close(out, swapped.T)
+                times.extend(((normal, sms, 'normal'), (transposed, sms, 'swapped')))
+            print(f'qwen35_dw {width_out=} {width_in=} baseline={times[0]} best={sorted(times)[:3]}', flush=True)
+    finally:
+        deep_gemm.set_num_sms(original)
     sys.exit()
 
 

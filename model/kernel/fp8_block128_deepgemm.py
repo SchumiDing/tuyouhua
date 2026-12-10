@@ -1,4 +1,8 @@
 """Hopper DeepGEMM with 128x128 FP8 scales and fused CuTe quantize/transpose."""
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
+from threading import Lock
+
 import cuda.bindings.driver as cuda
 import cutlass
 import cutlass.cute as cute
@@ -6,12 +10,25 @@ from cutlass.cute.runtime import from_dlpack
 from cutlass.utils import SmemAllocator
 import deep_gemm
 import torch
-from threading import Lock
 
 
 BLOCK = 128
 _quant_cache = {}
 _gemm_launch_lock = Lock()
+_checkpoint_recording = ContextVar('fp8_checkpoint_recording', default=False)
+
+
+@contextmanager
+def _checkpoint_forward():
+    token = _checkpoint_recording.set(True)
+    try:
+        yield
+    finally:
+        _checkpoint_recording.reset(token)
+
+
+def checkpoint_contexts():
+    return _checkpoint_forward(), nullcontext()
 
 
 @cute.kernel
@@ -60,13 +77,14 @@ def _quantize(x, q, qt, s, st, rows, cols):
 
 
 @cute.kernel
-def _quantize_vector(x, q, qt, s, st, rows, cols, swiglu: cutlass.Constexpr):
+def _quantize_vector(x, q, qt, s, st, rows, cols, swiglu: cutlass.Constexpr, forward_only: cutlass.Constexpr):
     thread, _, _ = cute.arch.thread_idx()
     bm, bn, _ = cute.arch.block_idx()
     row16, col8 = thread // 16, (thread % 16) * 8
     shared = SmemAllocator()
     warp_max = shared.allocate_tensor(cutlass.Float32, cute.make_layout((8,)))
-    tile = shared.allocate_tensor(cutlass.Float8E4M3FN, cute.make_layout((128, 128), stride=(136, 1)))
+    if cutlass.const_expr(not forward_only):
+        tile = shared.allocate_tensor(cutlass.Float8E4M3FN, cute.make_layout((128, 128), stride=(128, 1)))
     values = cute.make_rmem_tensor((8, 8), cutlass.Float32)
     vector = cute.make_layout((8,))
     maximum = cutlass.Float32(0)
@@ -97,33 +115,39 @@ def _quantize_vector(x, q, qt, s, st, rows, cols, swiglu: cutlass.Constexpr):
     scale = maximum / 448.0
     if thread < 128:
         rows[bm * 128 + thread, bn] = scale
-        cols[bn * 128 + thread, bm] = scale
+        if cutlass.const_expr(not forward_only):
+            cols[bn * 128 + thread, bm] = scale
     if thread == 0:
         s[bm, bn] = scale
-        st[bn, bm] = scale
+        if cutlass.const_expr(not forward_only):
+            st[bn, bm] = scale
     for i in cutlass.range_constexpr(8):
         row = row16 + i * 16
         code = (values[None, i].load() * (448.0 / maximum)).to(cutlass.Float8E4M3FN)
         dst = (q.iterator + cutlass.Int64(bm * 128 + row) * q.stride[0] + bn * 128 + col8).align(8)
         cute.make_tensor(dst, vector).store(code)
-        smem_dst = (tile.iterator + row * 136 + col8).align(8)
-        cute.make_tensor(smem_dst, vector).store(code)
-    cute.arch.sync_threads()
-    fragment = cute.make_rmem_tensor((8,), cutlass.Float8E4M3FN)
-    for i in cutlass.range_constexpr(8):
-        row = row16 + i * 16
-        for j in cutlass.range_constexpr(8):
-            fragment[j] = tile[col8 + j, row]
-        dst = (qt.iterator + cutlass.Int64(bn * 128 + row) * qt.stride[0] + bm * 128 + col8).align(8)
-        cute.make_tensor(dst, vector).store(fragment.load())
+        if cutlass.const_expr(not forward_only):
+            # Swizzle 8-byte groups so consecutive transpose lanes read different banks.
+            smem_dst = (tile.iterator + row * 128 + (col8 ^ (row // 8 * 8))).align(8)
+            cute.make_tensor(smem_dst, vector).store(code)
+    if cutlass.const_expr(not forward_only):
+        cute.arch.sync_threads()
+        fragment = cute.make_rmem_tensor((8,), cutlass.Float8E4M3FN)
+        for i in cutlass.range_constexpr(8):
+            row = row16 + i * 16
+            for j in cutlass.range_constexpr(8):
+                fragment[j] = tile[col8 + j, row ^ col8]
+            dst = (qt.iterator + cutlass.Int64(bn * 128 + row) * qt.stride[0] + bm * 128 + col8).align(8)
+            cute.make_tensor(dst, vector).store(fragment.load())
 
 
 @cute.jit
 def _launch_quant(x, q, qt, s, st, rows, cols, stream: cuda.CUstream,
-                  vectorized: cutlass.Constexpr, swiglu: cutlass.Constexpr):
+                  vectorized: cutlass.Constexpr, swiglu: cutlass.Constexpr, forward_only: cutlass.Constexpr):
     grid = [s.shape[0], s.shape[1], 1]
     if cutlass.const_expr(vectorized):
-        _quantize_vector(x, q, qt, s, st, rows, cols, swiglu).launch(grid=grid, block=[256, 1, 1], stream=stream)
+        _quantize_vector(x, q, qt, s, st, rows, cols, swiglu, forward_only).launch(
+            grid=grid, block=[256, 1, 1], stream=stream)
     else:
         _quantize(x, q, qt, s, st, rows, cols).launch(grid=grid, block=[256, 1, 1], stream=stream)
 
@@ -153,12 +177,14 @@ def quantize(x, *, vectorize=True, swiglu=False):
         with torch.cuda.device(x.device):
             stream = cuda.CUstream(torch.cuda.current_stream(x.device).cuda_stream)
             vectorized = vectorize and n % BLOCK == 0 and x.is_contiguous() and x.data_ptr() % 16 == 0
+            # Non-reentrant checkpointing discards these backward layouts and rebuilds them on replay.
+            forward_only = vectorized and _checkpoint_recording.get()
             args = (from_dlpack(x.detach(), assumed_align=16 if vectorized else 1), _fp8_view(q), _fp8_view(qt),
                     from_dlpack(scales), from_dlpack(scales_t), from_dlpack(rows), from_dlpack(cols), stream)
-            key = (x.shape, x.stride(), x.dtype, x.device, vectorized, swiglu)
+            key = (x.shape, x.stride(), x.dtype, x.device, vectorized, swiglu, forward_only)
             compiled = _quant_cache.get(key)
             if compiled is None:
-                compiled = _quant_cache[key] = cute.compile(_launch_quant, *args, vectorized, swiglu)
+                compiled = _quant_cache[key] = cute.compile(_launch_quant, *args, vectorized, swiglu, forward_only)
             compiled(*args)
     return q, qt, scales, rows, cols, scales_t
 

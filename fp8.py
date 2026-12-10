@@ -1,5 +1,5 @@
 from contextvars import ContextVar
-from functools import wraps
+from functools import partial, wraps
 from types import MethodType
 
 import torch
@@ -64,25 +64,37 @@ def _block128_linear_forward(module, x):
     return linear(x, module.weight, module.bias)
 
 
-def _shared_block128_linear_forward(module, x):
-    from model.kernel.fp8_block128_deepgemm import linear, quantize
+def _block128_fused_loss_forward(model, input_ids, labels):
+    from model.kernel.fp8_head import vocabulary_loss
 
+    hidden = model.model(input_ids=input_ids).last_hidden_state
+    return vocabulary_loss(hidden.flatten(0, -2), model.lm_head.weight, labels.flatten(), model.fp8_loss_chunk_size)
+
+
+def _activation_pack(x):
     scope = _shared_activation.get()
-    packed = None
-    if scope is not None:
-        source, packed = scope
-        if source is not x:
-            packed = quantize(x.reshape(-1, x.shape[-1]))
-            scope[:] = x, packed
+    if scope is None:
+        return None
+    if scope[0] is not x:
+        from model.kernel.fp8_block128_deepgemm import quantize
+
+        scope[:] = x, quantize(x.reshape(-1, x.shape[-1])), None
+    return scope[1]
+
+
+def _shared_block128_linear_forward(module, x):
+    from model.kernel.fp8_block128_deepgemm import linear
+
+    packed = _activation_pack(x)
     return linear(x, module.weight, module.bias, quantized_input=packed)
 
 
-def _share_projections(group, projections):
+def _share_projections(group, projections, joined_gates=()):
     original = group.forward
 
     @wraps(original)
     def forward(*args, **kwargs):
-        token = _shared_activation.set([None, None])
+        token = _shared_activation.set([None, None, None])
         try:
             return original(*args, **kwargs)
         finally:
@@ -91,6 +103,23 @@ def _share_projections(group, projections):
     group.forward = forward
     for projection in projections:
         projection.forward = MethodType(_shared_block128_linear_forward, projection)
+    if joined_gates:
+        from model.kernel.fp8_block128_deepgemm import linear
+
+        sizes = [gate.out_features for gate in joined_gates]
+
+        def gate_forward(x, index):
+            scope = _shared_activation.get()
+            if scope is None:
+                return _block128_linear_forward(joined_gates[index], x)
+            pack = _activation_pack(x)
+            if scope[2] is None:
+                weight = torch.cat([gate.weight for gate in joined_gates])
+                scope[2] = linear(x, weight, quantized_input=pack).split(sizes, dim=-1)
+            return scope[2][index]
+
+        for index, gate in enumerate(joined_gates):
+            gate.forward = partial(gate_forward, index=index)
 
 
 def _block128_mlp(module, x):
@@ -100,7 +129,7 @@ def _block128_mlp(module, x):
     return swiglu_linear(gate_up, module.down_proj.weight)
 
 
-def enable_fp8(model, loss_chunk_size=8192, backend='torchao'):
+def enable_fp8(model, loss_chunk_size=8192, backend='torchao', fused_loss=False):
     if loss_chunk_size <= 0:
         raise ValueError('FP8 loss chunk size must be positive')
     if any(param.dtype != torch.float32 for param in model.parameters()):
@@ -127,15 +156,22 @@ def enable_fp8(model, loss_chunk_size=8192, backend='torchao'):
                     _share_projections(attn, (attn.q_proj, attn.k_proj, attn.v_proj))
                 else:
                     attn = layer.linear_attn
-                    _share_projections(attn, (attn.in_proj_qkv, attn.in_proj_z, attn.in_proj_b, attn.in_proj_a))
+                    inputs = (attn.in_proj_qkv, attn.in_proj_z)
+                    gates = (attn.in_proj_b, attn.in_proj_a)
+                    if backend == 'deepgemm-block128-fast':
+                        _share_projections(attn, inputs, joined_gates=gates)
+                    else:
+                        _share_projections(attn, inputs + gates)
                 if backend == 'deepgemm-block128-fast' and mlp.config.hidden_act == 'silu':
                     mlp.forward = MethodType(_block128_mlp, mlp)
                 else:
                     _share_projections(mlp, (mlp.gate_proj, mlp.up_proj))
         model.fp8_linears = count
         model.fp8_skipped_linears = []
-        model.forward = MethodType(_block128_forward, model)
+        model.forward = MethodType(_block128_fused_loss_forward if fused_loss else _block128_forward, model)
         return model
+    if fused_loss:
+        raise ValueError('Fused FP8 vocabulary loss requires the DeepGEMM backend')
     if backend != 'torchao':
         raise ValueError(f'Unknown FP8 backend: {backend}')
     from torchao.float8 import Float8LinearConfig, convert_to_float8_training

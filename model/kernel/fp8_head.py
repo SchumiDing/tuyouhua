@@ -6,7 +6,7 @@ from cutlass.cute.runtime import from_dlpack
 from cutlass.utils import SmemAllocator
 import torch
 
-from . import fp8_block128_deepgemm as block
+import model.kernel.fp8_block128_deepgemm as block
 
 
 @cute.kernel
@@ -116,12 +116,15 @@ class _VocabularyLoss(torch.autograd.Function):
             with torch.profiler.record_function('profile.output_head.chunk'):
                 q, qt, _, rows, cols, _ = block.quantize(x)
                 logits = block._mm(q, w, rows, ws, torch.bfloat16)
+                del q
                 loss += cross_entropy_gradient(logits, y, count, vocab)
                 g, gt, _, g_rows, g_cols, _ = block.quantize(logits[:x.shape[0]])
+                del logits
                 if ctx.needs_input_grad[0]:
                     grad_x.copy_(block._mm(g, wt, g_rows, wst, torch.bfloat16)[:x.shape[0], :width])
                 if ctx.needs_input_grad[1]:
                     dw.add_(block.weight_gradient(gt, qt, g_cols, cols)[:vocab, :width])
+                del g, gt, qt
         ctx.save_for_backward(dx if ctx.needs_input_grad[0] else None, dw if ctx.needs_input_grad[1] else None)
         return loss / count
 

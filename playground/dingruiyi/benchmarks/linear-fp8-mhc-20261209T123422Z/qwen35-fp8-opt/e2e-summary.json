@@ -245,7 +245,9 @@
     }
   },
   "baseline": "bf16_fused_backbone",
+  "baseline_root": "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/benchmarks/linear-fp8-mhc-20261209T123422Z/qwen35-fp8-opt",
   "speedup": 1.1970002931309645,
-  "target_seconds": 4.9002,
+  "target_speedup": 1.5496378185301218,
+  "target_seconds": 4.743237363019432,
   "target_met": false
 }

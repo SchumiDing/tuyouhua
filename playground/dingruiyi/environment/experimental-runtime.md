@@ -19,6 +19,8 @@ For standard Qwen3, select `FP8_BACKEND=deepgemm-block128-fused` or pass `--fp8 
 
 `FP8_BACKEND=deepgemm-block128-fast` adds FlashInfer RoPE in forward and backward, a joint gate/up FP8 projection, and CuTe SwiGLU fused with down-projection input quantization. FlashAttention-3 still computes attention. The FP32 gate and up parameters remain separate in checkpoints. To reproduce the 5-step comparison, set `FP8_PROFILE_BACKEND=deepgemm-block128-fast` and `FP8_PROFILE_MODES=fp8_native,bf16_fused_backbone` when running `run-fp8-profiling.sh`.
 
+For Qwen3.5 text, pass `--model-config model/qwen35.json --fused-backbone` to enable BF16 residuals, zero-centered Transformer Engine RMSNorm and the FLA gated RMSNorm. The fast FP8 backend also shares quantization across Gated DeltaNet input projections and handles partial RoPE in full-attention layers. Add `--fp8-fused-loss` for the CuTe vocabulary loss, which computes the log-sum-exp in FP32 and handles the FP8 output projection gradients chunk by chunk. `FLASH_QLA=true` enables the isolated FlashQLA 0.1.4 and TileLang 0.1.12 runtime for Gated DeltaNet.
+
 `playground/dingruiyi/environment/run-fp8-deepgemm.sh` checks the block path numerically and compares it with BF16 using Qwen3 projection shapes at batch 512 and sequence length 1024. The log reports GEMM and quantization separately. The weight-gradient measurement includes FP32 output initialization and the transpose to the original output layout for the tuned Qwen3 MLP shape.
 
 On the original image, `train.sh` falls back to the personal-space overlays under `pretrain/runtime/qwen35-mhc-fp8-cu128` and `pretrain/runtime/qwen35-fp8-extras-cu128`.

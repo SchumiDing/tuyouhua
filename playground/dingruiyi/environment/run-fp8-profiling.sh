@@ -41,13 +41,17 @@ if [[ "$FP8_PROFILE_BACKEND" == deepgemm-block128* ]]; then
     export PYTHONPATH="$EXTRAS/nvidia_cutlass_dsl/python_packages:$EXTRAS:$PYTHONPATH"
     export DG_JIT_CACHE_DIR=/tmp/pretrain-deepgemm128
 fi
+if [[ "${FP8_PROFILE_FLASH_QLA:-0}" == 1 ]]; then
+    export PYTHONPATH="$RUNTIME/qwen35-flashqla-cu128:$PYTHONPATH"
+    python -c 'import flash_qla, tilelang' || { write_status flash_qla_runtime_invalid; exit 1; }
+fi
 export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 PYTORCH_ALLOC_CONF=expandable_segments:True
 unset PYTORCH_CUDA_ALLOC_CONF
 ulimit -c 0
 python "$ROOT/playground/dingruiyi/environment/profile-fp8-train.py" --check || { write_status instrumentation_invalid; exit 1; }
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader > "$PROFILE_DIR/gpu.txt"
 sha256sum "$ROOT/train.py" "$ROOT/fp8.py" "$ROOT/model/kernel/fp8_block128_deepgemm.py" \
-    "$ROOT/model/kernel/qwen3_bf16.py" "$ROOT/model/kernel/qwen3_rope.py" \
+    "$ROOT/model/kernel/qwen3_bf16.py" "$ROOT/model/kernel/qwen3_rope.py" "$ROOT/model/kernel/fp8_head.py" \
     "$MODEL_CONFIG" "$ROOT/lr_scheduler/cosine.json" \
     "$ROOT/playground/dingruiyi/environment/profile-fp8-train.py" > "$PROFILE_DIR/source-sha256.txt"
 failed=0
@@ -69,9 +73,14 @@ for mode in "${modes[@]}"; do
           --output-dir "$run/checkpoints" --batch-size 512 --seq-len 1024 --num-workers 8 --expected-shards 103
           --seed 42 --shuffle --gradient-checkpointing --max-steps 5 --stop-streak 6 --no-checkpoint
           --step-timing --profile-step 4 --profile-output "$run"
-          --fp8-loss-chunk-size "${FP8_PROFILE_LOSS_CHUNK_SIZE:-8192}")
+          --fp8-loss-chunk-size "${FP8_PROFILE_LOSS_CHUNK_SIZE:-8192}"
+          --uncheckpointed-tail-layers "${FP8_PROFILE_UNCHECKPOINTED_TAIL_LAYERS:-0}")
     case "$mode" in
-        fp8_native) args+=(--fp8 --fp8-backend "$FP8_PROFILE_BACKEND") ;;
+        fp8_native)
+            args+=(--fp8 --fp8-backend "$FP8_PROFILE_BACKEND")
+            if [[ "${FP8_PROFILE_FUSED_LOSS:-0}" == 1 ]]; then args+=(--fp8-fused-loss); fi
+            if [[ "${FP8_PROFILE_SKIP_CHECKPOINT_TRANSPOSE:-0}" == 1 ]]; then args+=(--fp8-skip-checkpoint-transpose); fi
+            ;;
         bf16_native) args+=(--no-fp8) ;;
         bf16_fused_backbone) args+=(--no-fp8 --fused-backbone) ;;
         *) write_status invalid_mode "$mode"; exit 1 ;;

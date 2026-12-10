@@ -1,0 +1,12 @@
+Detected NVIDIA Hopper (sm90) with Triton 3.5.1. Triton 3.9.0 or newer is recommended for Hopper and Blackwell. Please consider upgrading Triton.
+[transformers] You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour
+global_batch=512 lr_cycle_steps=300 lr_min_ratio=0.05 shuffle=true workers_per_rank=8 train_tokens=10255324043 samples_per_epoch=10014965 gradient_checkpointing=true fp8=true
+fp8_backend=deepgemm-block128-fast fp8_linears=187 fp8_skipped_linears=[]
+uncheckpointed_tail_layers=2
+Warning: please use at least NVCC 12.9 for the best DeepGEMM performance
+step=1 loss=11.028457 elapsed=24.92s  step_time=24.9158s muon_lr=0.02 adam_lr=0.0003 gpu_peak_gib=99.26 below_3.2=0/6
+step=2 loss=10.421893 elapsed=29.77s  step_time=4.8587s muon_lr=0.019999475619 adam_lr=0.000299992134284 gpu_peak_gib=99.26 below_3.2=0/6
+step=3 loss=9.725705 elapsed=34.65s  step_time=4.8776s muon_lr=0.0199979025337 adam_lr=0.000299968538006 gpu_peak_gib=99.26 below_3.2=0/6
+step=4 loss=9.168502 elapsed=39.66s  step_time=4.9593s muon_lr=0.0199952809179 adam_lr=0.000299929213769 gpu_peak_gib=99.26 below_3.2=0/6
+profile_saved=/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/benchmarks/linear-fp8-mhc-20261209T123422Z/qwen35-fp8-opt-tail2/fp8_native
+step=5 loss=8.802220 elapsed=50.70s  step_time=4.8922s muon_lr=0.0199916110611 adam_lr=0.000299874165916 gpu_peak_gib=99.26 below_3.2=0/6

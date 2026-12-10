@@ -4,6 +4,8 @@ root="$(cd "$(dirname "$0")/../../.." && pwd)"
 bench_path="$(<"$root/playground/dingruiyi/benchmarks/latest-model-benchmark.txt")"
 out="$bench_path/fp8-block128"
 if [[ "${1:-}" == --fast-check ]]; then out="$out/fast-kernel-check"; fi
+if [[ "${1:-}" == --head-check ]]; then out="$out/head-kernel-check"; fi
+if [[ "${1:-}" == --qwen35-dw ]]; then out="$out/qwen35-dw-tune"; fi
 mkdir -p "$out"
 exec 9>"$bench_path/supervisor.lock"
 flock 9

@@ -1,0 +1,108 @@
+Detected NVIDIA Hopper (sm90) with Triton 3.5.1. Triton 3.9.0 or newer is recommended for Hopper and Blackwell. Please consider upgrading Triton.
+[transformers] You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour
+global_batch=512 lr_cycle_steps=300 lr_min_ratio=0.05 shuffle=true workers_per_rank=8 train_tokens=10255324043 samples_per_epoch=10014965 gradient_checkpointing=true fp8=true
+fp8_backend=deepgemm-block128-fast fp8_linears=187 fp8_skipped_linears=[]
+[rank0]: Traceback (most recent call last):
+[rank0]:   File "/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-fp8-extras-cu128/nvidia_cutlass_dsl/python_packages/cutlass/base_dsl/ast_preprocessor.py", line 343, in try_import_first_and_then_local_import
+[rank0]:     return importlib.import_module(module_path)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/usr/lib/python3.12/importlib/__init__.py", line 90, in import_module
+[rank0]:     return _bootstrap._gcd_import(name[level:], package, level)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+[rank0]:   File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+[rank0]:   File "<frozen importlib._bootstrap>", line 1324, in _find_and_load_unlocked
+[rank0]: ModuleNotFoundError: No module named 'model.kernel.None'
+
+[rank0]: During handling of the above exception, another exception occurred:
+
+[rank0]: Traceback (most recent call last):
+[rank0]:   File "/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-fp8-extras-cu128/nvidia_cutlass_dsl/python_packages/cutlass/base_dsl/ast_preprocessor.py", line 376, in exec_imports
+[rank0]:     self.exec_import(import_info, exec_globals)
+[rank0]:   File "/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-fp8-extras-cu128/nvidia_cutlass_dsl/python_packages/cutlass/base_dsl/ast_preprocessor.py", line 356, in exec_import
+[rank0]:     module = self.try_import_first_and_then_local_import(module_path)
+[rank0]:              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-fp8-extras-cu128/nvidia_cutlass_dsl/python_packages/cutlass/base_dsl/ast_preprocessor.py", line 347, in try_import_first_and_then_local_import
+[rank0]:     with local_import(module_path) as module:
+[rank0]:   File "/usr/lib/python3.12/contextlib.py", line 137, in __enter__
+[rank0]:     return next(self.gen)
+[rank0]:            ^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-fp8-extras-cu128/nvidia_cutlass_dsl/python_packages/cutlass/base_dsl/ast_preprocessor.py", line 336, in local_import
+[rank0]:     yield importlib.import_module(module_path)
+[rank0]:           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/usr/lib/python3.12/importlib/__init__.py", line 90, in import_module
+[rank0]:     return _bootstrap._gcd_import(name[level:], package, level)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+[rank0]:   File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+[rank0]:   File "<frozen importlib._bootstrap>", line 1324, in _find_and_load_unlocked
+[rank0]: ModuleNotFoundError: No module named 'model.kernel.None'
+
+[rank0]: During handling of the above exception, another exception occurred:
+
+[rank0]: Traceback (most recent call last):
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/environment/profile-fp8-train.py", line 291, in <module>
+[rank0]:     exec(compile(source, str(ROOT / 'train.py'), 'exec'), namespace)
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/train.py", line 264, in <module>
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/train.py", line 208, in main
+[rank0]:     opt.step()
+[rank0]:                
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/parallel/distributed.py", line 1661, in forward
+[rank0]:     else self._run_ddp_forward(*inputs, **kwargs)
+[rank0]:          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/parallel/distributed.py", line 1487, in _run_ddp_forward
+[rank0]:     return self.module(*inputs, **kwargs)  # type: ignore[index]
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+[rank0]:     return self._call_impl(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+[rank0]:     return forward_call(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/fp8.py", line 68, in _block128_fused_loss_forward
+[rank0]:     from model.kernel.fp8_head import vocabulary_loss
+[rank0]:   File "/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/model/kernel/fp8_head.py", line 12, in <module>
+[rank0]:     @cute.kernel
+[rank0]:      ^^^^^^^^^^^
+[rank0]:   File "/inspire/hdd/global_user/260108540212/pretrain/runtime/qwen35-fp8-extras-cu128/nvidia_cutlass_dsl/python_packages/cutlass/base_dsl/ast_preprocessor.py", line 378, in exec_imports
+[rank0]:     raise ImportError(
+[rank0]: ImportError: Failed to import model.kernel.None: No module named 'model.kernel.None'
+E1210 01:24:16.141000 106618 torch/distributed/elastic/multiprocessing/api.py:882] failed (exitcode: 1) local_rank: 0 (pid: 107039) of binary: /opt/qwen-pretrain/venv/bin/python
+Traceback (most recent call last):
+  File "/opt/qwen-pretrain/venv/bin/torchrun", line 8, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/errors/__init__.py", line 357, in wrapper
+    return f(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/run.py", line 936, in main
+    run(args)
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/run.py", line 927, in run
+    elastic_launch(
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/launcher/api.py", line 156, in __call__
+    return launch_agent(self._config, self._entrypoint, list(args))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/qwen-pretrain/venv/lib/python3.12/site-packages/torch/distributed/launcher/api.py", line 293, in launch_agent
+    raise ChildFailedError(
+torch.distributed.elastic.multiprocessing.errors.ChildFailedError: 
+============================================================
+/inspire/hdd/project/convex-and-nonlinear-optimization/260108540212/pretrain/playground/dingruiyi/environment/profile-fp8-train.py FAILED
+------------------------------------------------------------
+Failures:
+  <NO_OTHER_FAILURES>
+------------------------------------------------------------
+Root Cause (first observed failure):
+[0]:
+  time      : 2026-12-10_01:24:16
+  host      : qwen3-cudagraph-h200-1209--7970ad897904-affcjjz7id
+  rank      : 0 (local_rank: 0)
+  exitcode  : 1 (pid: 107039)
+  error_file: <N/A>
+  traceback : To enable traceback see: https://pytorch.org/docs/stable/elastic/errors.html
+============================================================

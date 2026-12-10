@@ -218,6 +218,9 @@ def finish_profile(profiler, cleanup, args):
         'profile_fused_backbone': args.fused_backbone or args.profile_fused_backbone or (
             args.fp8 and args.fp8_backend in ('deepgemm-block128-fused', 'deepgemm-block128-fast')),
         'fp8': args.fp8, 'fp8_backend': getattr(args, 'fp8_backend', 'torchao') if args.fp8 else None,
+        'fp8_fused_loss': args.fp8_fused_loss,
+        'fp8_skip_checkpoint_transpose': args.fp8_skip_checkpoint_transpose,
+        'uncheckpointed_tail_layers': args.uncheckpointed_tail_layers,
         'train_source_sha256': hashlib.sha256((ROOT / 'train.py').read_bytes()).hexdigest(),
         'peak_allocated_bytes': torch.cuda.max_memory_allocated(),
         'peak_reserved_bytes': torch.cuda.max_memory_reserved(),
