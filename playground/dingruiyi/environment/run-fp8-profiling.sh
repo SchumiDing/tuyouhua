@@ -91,6 +91,10 @@ for mode in "${modes[@]}"; do
     if [[ "${FP8_PROFILE_MHC_CHECKPOINT_BLOCKS_ONLY:-0}" == 1 ]]; then args+=(--mhc-checkpoint-blocks-only); fi
     if [[ "${FP8_PROFILE_SINGLE_GPU_NO_DDP:-0}" == 1 ]]; then args+=(--single-gpu-no-ddp); fi
     if [[ "${FP8_PROFILE_FUSED_ADAMW:-0}" == 1 ]]; then args+=(--fused-adamw); fi
+    if [[ -n "${FP8_PROFILE_MUON_LR:-}" ]]; then args+=(--muon-lr "$FP8_PROFILE_MUON_LR"); fi
+    if [[ -n "${FP8_PROFILE_ADAM_LR:-}" ]]; then args+=(--adam-lr "$FP8_PROFILE_ADAM_LR"); fi
+    if [[ -n "${FP8_PROFILE_LR_CYCLE_STEPS:-}" ]]; then args+=(--lr-cycle-steps "$FP8_PROFILE_LR_CYCLE_STEPS"); fi
+    printf '%s\n' "${args[@]}" > "$run/args.txt"
     torchrun --standalone --nnodes=1 --nproc-per-node=1 "$ROOT/playground/dingruiyi/environment/profile-fp8-train.py" "${args[@]}" \
         > "$run/train.log" 2>&1
     rc=$?

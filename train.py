@@ -33,18 +33,8 @@ def fused_forward(model, input_ids, labels):
     return model.fused_loss(model.lm_head.weight, hidden.reshape(-1, hidden.size(-1)), labels.reshape(-1))
 
 
-def cpu_copy(obj):
-    if isinstance(obj, torch.Tensor):
-        return obj.detach().to('cpu', copy=True)
-    if isinstance(obj, dict):
-        return {k: cpu_copy(v) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [cpu_copy(v) for v in obj]
-    if isinstance(obj, tuple):
-        return tuple(cpu_copy(v) for v in obj)
-    return obj
-
-def save(state, path, keep):
+def save(state, path, keep, ready):
+    ready.synchronize()
     tmp = path.with_suffix('.tmp')
     torch.save(state, tmp)
     os.replace(tmp, path)
@@ -52,6 +42,44 @@ def save(state, path, keep):
                          key=lambda p: int(p.stem[5:]))
     for old in checkpoints[:-keep]:
         old.unlink()
+
+
+class ModelCheckpointWriter:
+    def __init__(self, device):
+        self.device = device
+        self.stream = torch.cuda.Stream(device=device)
+        self.executor = ThreadPoolExecutor(max_workers=1)
+        self.pending = None
+        self.buffers = {}
+
+    def submit(self, model, metadata, path, keep):
+        if self.pending is not None:
+            self.pending.result()
+        snapshots, weights, aliases = {}, {}, {}
+        for name, value in model.state_dict().items():
+            key = (value.device, value.data_ptr(), value.dtype, value.shape, value.stride())
+            if key in aliases:
+                weights[name] = weights[aliases[key]]
+                continue
+            aliases[key] = name
+            dtype = torch.bfloat16 if value.is_floating_point() else value.dtype
+            # Snapshot on the training stream before the next update can mutate the live weights.
+            snapshots[name] = value.detach().to(dtype=dtype, copy=True)
+            if name not in self.buffers:
+                self.buffers[name] = torch.empty_like(snapshots[name], device='cpu', pin_memory=True)
+            weights[name] = self.buffers[name]
+        self.stream.wait_stream(torch.cuda.current_stream(self.device))
+        with torch.cuda.stream(self.stream):
+            for name, snapshot in snapshots.items():
+                weights[name].copy_(snapshot, non_blocking=True)
+                snapshot.record_stream(self.stream)
+            ready = self.stream.record_event()
+        self.pending = self.executor.submit(save, {**metadata, 'model': weights}, path, keep, ready)
+
+    def close(self):
+        self.executor.shutdown(wait=True)
+        if self.pending is not None:
+            self.pending.result()
 
 
 def main():
@@ -98,9 +126,10 @@ def main():
     if args.lr_cycle_steps is None:
         args.lr_cycle_steps = lr_config['cycle_steps']
     min_lr_ratio = lr_config['min_lr_ratio']
+    full_cosine_cycle = lr_config.get('full_cycle', False)
     if (not isinstance(args.lr_cycle_steps, int) or isinstance(args.lr_cycle_steps, bool)
             or args.lr_cycle_steps < 2 or not isinstance(min_lr_ratio, (int, float))
-            or not 0 <= min_lr_ratio <= 1):
+            or not 0 <= min_lr_ratio <= 1 or not isinstance(full_cosine_cycle, bool)):
         raise ValueError('Invalid cosine scheduler configuration')
     dist.init_process_group('nccl')
     rank, world = dist.get_rank(), dist.get_world_size()
@@ -195,18 +224,19 @@ def main():
     dataset = FineWeb(rank, world, local_batch, args.seq_len, args.data, shuffle=args.shuffle,
                       seed=args.seed, shuffle_dir=shuffle_dir, expected_shards=args.expected_shards,
                       pad_token_id=pad_token_id)
-    schedulers = [torch.optim.lr_scheduler.LambdaLR(
-        opt, lambda step: cosine_lr_factor(step, args.lr_cycle_steps, min_lr_ratio))
-                  for opt in optimizers]
+    def lr_factor(step):
+        return cosine_lr_factor(step, args.lr_cycle_steps, min_lr_ratio, full_cycle=full_cosine_cycle)
+
+    schedulers = [torch.optim.lr_scheduler.LambdaLR(opt, lr_factor) for opt in optimizers]
     data = iter(DataLoader(dataset, batch_size=None, num_workers=args.num_workers, pin_memory=True))
-    writer = ThreadPoolExecutor(max_workers=1) if rank == 0 and args.checkpoint else None
-    pending = None
+    writer = ModelCheckpointWriter(device) if rank == 0 and args.checkpoint else None
     out = Path(args.output_dir)
     if rank == 0:
         out.mkdir(parents=True, exist_ok=True)
         if model_config.get('engram'):
             print(f'engram={json.dumps(model.engram_summary, sort_keys=True)}', flush=True)
         print(f'global_batch={args.batch_size} lr_cycle_steps={args.lr_cycle_steps} lr_min_ratio={min_lr_ratio} '
+              f'lr_full_cycle={str(full_cosine_cycle).lower()} '
               f'shuffle={str(args.shuffle).lower()} workers_per_rank={args.num_workers} '
               f'train_tokens={dataset.total_tokens} samples_per_epoch={dataset.samples_per_epoch} '
               f'gradient_checkpointing={str(args.gradient_checkpointing).lower()} fp8={str(args.fp8).lower()}', flush=True)
@@ -253,24 +283,15 @@ def main():
                       f'gpu_peak_gib={torch.cuda.max_memory_reserved(device) / 2**30:.2f} '
                       f'below_{args.stop_loss}={streak}/{args.stop_streak}', flush=True)
                 if writer is not None:
-                    if pending is not None:
-                        pending.result()  # bound memory and surface write errors
-                    state = cpu_copy({'step': step, 'loss': value, 'streak': streak,
-                                      'config': config.to_dict(), 'model': model.state_dict(),
-                                      'optimizers': [o.state_dict() for o in optimizers],
-                                      'schedulers': [s.state_dict() for s in schedulers],
-                                      'lr_scheduler_config': lr_config, 'lr_cycle_steps': args.lr_cycle_steps,
-                                      'args': vars(args)})
-                    pending = writer.submit(save, state, out / f'step_{step:08d}.pt', args.keep_checkpoints)
+                    metadata = {'step': step, 'loss': value, 'config': config.to_dict()}
+                    writer.submit(model, metadata, out / f'step_{step:08d}.pt', args.keep_checkpoints)
             if streak >= args.stop_streak or (args.max_steps is not None and step >= args.max_steps):
                 break
     finally:
         if rank == 0:
             try:
                 if writer is not None:
-                    writer.shutdown(wait=True)
-                    if pending is not None:
-                        pending.result()
+                    writer.close()
             finally:
                 if shuffle_dir:
                     shutil.rmtree(shuffle_dir, ignore_errors=True)
