@@ -1,0 +1,45 @@
+model_type: e047
+vocab: 50257
+eos: 50256
+width: 768
+layers: 8
+heads: 6
+ff: 3072
+rows:
+- 3000000
+- 4720000
+dims:
+- 384
+- 128
+expected_parameters: 1963155990
+ce_chunk: 4096
+head_mode: fp8_fused_ce
+fp8_head_backend: block128
+fast_residual: true
+sample_size: 0
+attention_windows:
+- 192
+- 0
+- 256
+- 768
+- 0
+- 384
+- 1024
+- 2048
+local_copy: true
+value_layers:
+- 0
+- 3
+- 6
+- 7
+matched_window: true
+document_attention: true
+rotary_fraction: 0.5
+rotary_base: 1024
+logit_cap: 15.0
+value_group_ids:
+- 0
+- 1
+- 1
+- 0
+bigram_readout: true

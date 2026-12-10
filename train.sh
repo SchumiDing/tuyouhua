@@ -43,6 +43,27 @@ cd "$ROOT"
 if [[ -f /opt/qwen-pretrain/activate.sh ]]; then
     source /opt/qwen-pretrain/activate.sh
 fi
+
+# bash train.sh --recipe e047 --run-dir /path/to/new-run
+if [[ "${1:-}" == --recipe ]]; then
+    if [[ "${2:-}" != e047 ]]; then
+        printf 'Usage: bash train.sh --recipe e047 [--help | e047 options]\n' >&2
+        exit 2
+    fi
+    shift 2
+    if [[ -d "$EXTRA_KERNELS_RUNTIME/nvidia_cutlass_dsl/python_packages" ]]; then
+        export PYTHONPATH="$EXTRA_KERNELS_RUNTIME:$EXTRA_KERNELS_RUNTIME/nvidia_cutlass_dsl/python_packages${PYTHONPATH:+:$PYTHONPATH}"
+    fi
+    # Set E047_RUNTIME='' to use the packages in your active Python environment.
+    e047_runtime="${E047_RUNTIME-/inspire/hdd/global_user/260108540212/pretrain/runtime/e047-torch29-cu128}"
+    if [[ -d "$e047_runtime" ]]; then
+        export PYTHONPATH="$e047_runtime${PYTHONPATH:+:$PYTHONPATH}"
+    fi
+    exec "${PYTHON:-python3}" -m recipes.e047.launch --gpus "$NPROC_PER_NODE" \
+        --data "${FINEWEB_DIR:-${DATA%/*}}" \
+        --run-dir "$ROOT/runs/e047-$(date -u +%Y%m%dT%H%M%S%NZ)" "$@"
+fi
+
 selected_config="$MODEL_CONFIG"
 selected_fp8="$FP8"
 for ((i=1; i<=$#; i++)); do

@@ -1,0 +1,52 @@
+warmup: 35
+muon_lr: 0.045
+adam_lr: 0.003
+head_lr: 0.007
+table_lr: 0.092
+sample_until: 5200
+embed_lr: 0.19
+steps: 4400
+switch_after: 5450
+long_length: 2048
+anneal_after: 2128
+final_lr_fraction: 0.01
+validation_every: 10000
+validation_refinements: []
+extra_validation_steps:
+- 3650
+- 3950
+- 4150
+- 4300
+- 4400
+ema_start: 2209
+ema_every: 4
+ema_decay: 0.97
+specialized_lrs:
+  projection: 0.007
+  mix: 0.02
+  gate: 0.009
+batch_stages:
+- - 940
+  - 2
+- - 1879
+  - 3
+final_batch_repeats: 4
+batch_lr_power: 0.18
+full_windows_after: 1879
+first_validation_step: 3650
+auxiliary_step_points:
+- - 0
+  - 0.5
+  - 0.25
+- - 940
+  - 0.3
+  - 0.0
+- - 1879
+  - 0.06975888843481814
+  - 0.0
+- - 2092
+  - 0.0001225991009399241
+  - 0.0
+- - 2093
+  - 0.0
+  - 0.0
