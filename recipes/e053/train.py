@@ -1,0 +1,363 @@
+"""From-scratch course race with owner-sharded trigram memory."""
+import argparse
+import gc
+from importlib.util import find_spec
+import json
+import math
+import os
+from pathlib import Path
+import time
+
+from model.e053 import network as net
+from model.e053.config import CONFIG, build_model
+import torch
+import torch.distributed as dist
+from .data import training_loader
+from .memory import LocalRows, RowRMS, RowShard
+from lr_scheduler.e053 import TRAINING_STAGES, candidate_width
+
+ROWS = CONFIG["trigram_rows"]
+DIM = CONFIG["trigram_dim"]
+VOCAB = CONFIG["vocab_size"]
+BASELINE = os.environ.get("E053_BASELINE", "0") == "1"
+PREFETCH = not BASELINE and os.environ.get("E053_PREFETCH", "1") == "1"
+PACKED_TRIGRAMS = PREFETCH and net.world_size == 1 and os.environ.get("E053_PACKED_TRIGRAM", "1") == "1"
+FUSED_ROWS = (
+    not BASELINE and os.environ.get("E053_FUSED_ROWS", "1") == "1"
+    and find_spec("cutlass") is not None
+)
+
+
+def trigram(shard, ids, training):
+    x = ids.long()
+    previous = x.roll(1)
+    before = x.roll(2)
+    position = torch.arange(x.numel(), device=x.device)
+    within = position >= 2 if training else position.remainder(2048) >= 2
+    valid = within & x.ne(50256) & previous.ne(50256) & before.ne(50256)
+    keys = ((before * 130363 + previous) * 65537 + x).remainder(ROWS)
+    return shard(keys, valid)
+
+
+def reference_rank_micro(rank, micro):
+    # Keep each of the original two-rank candidate permutations.
+    return divmod(micro * net.world_size + rank, 2)
+
+
+class HeadSampler:
+    def __init__(self, padded_vocab, device, rank):
+        self.padded_vocab = padded_vocab
+        self.order = torch.arange(VOCAB, device=device, dtype=torch.int32) * 20011 % VOCAB
+        self.rank = rank
+
+    @torch.no_grad()
+    def select(self, labels, width, step, micro, overflow=None):
+        if not width or overflow is True:
+            return None, labels
+        # Deterministic priority permutation. Positive classes have strictly higher priority.
+        ref_micro, ref_rank = reference_rank_micro(self.rank, micro)
+        priority = (self.order + 9973*step + 3191*ref_micro + 1877*ref_rank).remainder(VOCAB)
+        priority.scatter_(0, labels, VOCAB)
+        chosen = priority.topk(width, sorted=False).indices
+        if overflow is None and (priority == VOCAB).sum().item() > width:
+            return None, labels
+        inverse = labels.new_empty(VOCAB)
+        inverse[chosen] = torch.arange(width, device=labels.device)
+        return chosen, inverse[labels]
+
+
+def make_model():
+    torch.manual_seed(42)
+    torch.cuda.manual_seed(42)
+    model = build_model(CONFIG, max(49152, max(s.batch_size for s in TRAINING_STAGES) // 4)).to(net.device)
+    for m in model.modules():
+        if isinstance(m, (torch.nn.Embedding, torch.nn.Linear)):
+            m.weight.data = m.weight.data.bfloat16()
+    for name in ('attn_gate_bank', 've_gate_bank', 'attn_bank', 'mlp_bank'):
+        p = getattr(model, name)
+        p.data = p.data.bfloat16()
+    if net.world_size > 1:
+        for p in model.parameters():
+            dist.broadcast(p.detach(), 0)
+    if not BASELINE and net.world_size == 1:
+        shard = LocalRows(ROWS, DIM, net.device, fused=FUSED_ROWS)
+    else:
+        shard = RowShard(ROWS, DIM, dist.group.WORLD, net.device, 701)
+        with torch.no_grad():
+            shard.weight.zero_()
+    if os.environ.get("COMPILE", "1") == "1":
+        model.compile(dynamic=False, fullgraph=True)
+    return model, shard
+
+
+def warm_shapes(checks):
+    """Compile with disposable weights and synthetic token IDs; use no dataset split."""
+    model, shard = make_model()
+    manager = net.TrainingManager(model)
+    schedule = net.training_schedule
+    sampler = HeadSampler(model.vocab_size, net.device, net.rank)
+    rows = RowRMS(shard, fused=FUSED_ROWS, steps=schedule.total_steps)
+    boundaries = [a for a,_ in schedule.boundaries]
+    events = sorted(set(boundaries + [1, int(schedule.scheduled_iterations * .50)] +
+                        [min(s-1, schedule.total_steps-1) for s in checks]))
+    for i in events:
+        manager.advance_schedule(i)
+        def synthetic(n, evaluation):
+            ids = torch.randint(0, 4096, (n+1,), device=net.device)
+            ids[::512] = 50256
+            x, y = ids[:-1].int(), ids[1:].clone()
+            cap = net.next_multiple_of_n(n//100 + 64, n=128)
+            cu = torch.full((cap,), n, dtype=torch.int32, device=net.device)
+            offsets = torch.arange(0,n,512,dtype=torch.int32,device=net.device)
+            cu[:len(offsets)] = offsets
+            bi = net.get_bigram_hash(x)
+            phrase = trigram(shard,x,not evaluation)
+            return x,y,cu,bi,phrase
+
+        size = manager.batch_size // (net.world_size * net.grad_accum_steps)
+        x,y,cu,bi,phrase = synthetic(size, False)
+        candidates, labels = sampler.select(y,candidate_width(i,schedule),i,0)
+        loss = model(x,labels,cu,bi,manager.get_forward_args(),phrase,candidates)
+        (loss * net.grad_scale).backward()
+        manager.step_optimizers(i)
+        rows.step(.09)
+        model.zero_grad(set_to_none=True)
+        if i+1 in checks:
+            if i+1 == schedule.total_steps:
+                manager.advance_schedule(i+1)
+                manager.apply_final_ws_ext()
+            model.eval()
+            with torch.no_grad():
+                x,y,cu,bi,phrase = synthetic(net.args.val_batch_size//net.world_size, True)
+                model(x,y,cu,bi,manager.get_forward_args(),phrase)
+            model.train()
+        torch.cuda.synchronize()
+        if net.rank == 0:
+            print(f'compiled synthetic shape for step {i+1}',flush=True)
+
+
+def replay_batches():
+    """Independently index the exact contiguous validation prefix from the raw file."""
+    import hashlib
+    import numpy as np
+    path = Path(net.args.val_files)
+    with path.open("rb") as f:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    assert digest == "5b95c8e0966f0861685b307b23dc5ae42b228ef74b28cb499784ae021f201640"
+    values = np.memmap(path, mode="r", offset=1024, dtype="<u2")
+    global_batch = net.args.val_batch_size
+    local = global_batch // net.world_size
+    for start in range(0, net.args.val_tokens, global_batch):
+        first = start + net.rank * local
+        seq = torch.from_numpy(values[first:first+local+1].astype(np.int64)).to(net.device)
+        x = seq[:-1].int()
+        offsets = torch.unique(torch.cat((torch.where(x == 50256)[0], torch.arange(0, local, 2048, device=x.device)))).int()
+        cu = torch.full((net.next_multiple_of_n(local//100+64,n=128),),local,dtype=torch.int32,device=x.device)
+        cu[1:len(offsets)+1] = offsets
+        cu[0] = 0
+        bi = net.get_bigram_hash(x)
+        bi[x == 50256] = net.args.bigram_vocab_size-1
+        bi[::2048] = net.args.bigram_vocab_size-1
+        yield x,seq[1:].clone(),cu,bi
+
+
+@torch.no_grad()
+def evaluate(model, shard, manager, independent=False):
+    model.eval()
+    total = net.args.val_tokens
+    batch = net.args.val_batch_size
+    assert total % batch == 0
+    data = replay_batches() if independent else net.distributed_data_generator(net.args.val_files, batch, -1, align_to_bos=False)
+    sum_loss = torch.zeros((), dtype=torch.float64, device=net.device)
+    seen = 0
+    for _ in range(total // batch):
+        x, y, cu, bi = next(data)
+        loss = model(x, y, cu, bi, manager.get_forward_args(), trigram(shard, x, False))
+        sum_loss += loss.double() * y.numel()
+        seen += y.numel()
+    assert seen * net.world_size == total
+    dist.all_reduce(sum_loss)
+    model.train()
+    return sum_loss.item() / total
+
+
+def main():
+    parser = argparse.ArgumentParser(__doc__)
+    parser.add_argument('directory', type=Path)
+    parser.add_argument('--steps', type=int)
+    parser.add_argument('--checks', default='1400,1490,1555')
+    parser.add_argument('--verify', action='store_true')
+    parser.add_argument('--benchmark', action='store_true')
+    parser.add_argument('--profile-step', type=int)
+    args = parser.parse_args()
+    directory = args.directory
+    setup = time.perf_counter()
+    schedule = net.training_schedule
+    ending = min((25 if args.benchmark else args.steps) or schedule.total_steps, schedule.total_steps)
+    checks = set() if args.benchmark else {s for s in map(int, args.checks.split(',')) if 0 < s <= ending} | {ending}
+    if not args.verify and not args.steps and not args.benchmark:
+        warm_shapes(checks)
+        gc.collect()
+        torch.cuda.empty_cache()
+        # Fresh parameters, optimizer, row states, RNG, and training loader for the timed run.
+    model, shard = make_model()
+    count = sum(p.numel() for p in model.parameters()) + ROWS * DIM
+    assert 500_000_000 < count < 2_000_000_000
+    manager = net.TrainingManager(model)
+    row_opt = RowRMS(shard, fused=FUSED_ROWS, steps=schedule.total_steps)
+    def log(s):
+        if net.rank == 0:
+            print(s, flush=True)
+    meta = dict(parameters=count, gpus=net.world_size, gpu=torch.cuda.get_device_name(), seed=42,
+                validation_tokens=0 if args.benchmark else net.args.val_tokens, vocab=VOCAB, trigram_rows=ROWS,
+                trigram_dim=DIM, data=str(Path(net.args.data_path).resolve()), init='random',
+                train_files=net.args.train_files, val_file=net.args.val_files,
+                setup_seconds=time.perf_counter()-setup, sample_cutoff_steps=int(schedule.scheduled_iterations*.50),
+                baseline=BASELINE, prefetch=PREFETCH, packed_trigram=PACKED_TRIGRAMS, fused_rows=FUSED_ROWS, batched_muon=net.BATCHED_MUON,
+                bucket_replicated=net.BUCKET_REPLICATED,
+                fp8_transpose=not BASELINE and os.environ.get("E053_TRANSPOSE") == "1",
+                fp8_mlp=net.mlp_linear is not None, fp8_attention=net.attn_linear is not torch.nn.functional.linear,
+                benchmark=args.benchmark, compiled=os.environ.get("COMPILE","1")=="1", flash_attention=int(os.environ.get("E051_FA","3")),
+                ema_start_fraction=.72, ema_every=4, ema_decay=.90, main_steps=schedule.scheduled_iterations, accumulation=net.grad_accum_steps)
+    log(meta)
+    if args.verify:
+        receipt = json.loads((directory/'summary.json').read_text())
+        step = receipt['step']
+        model.load_state_dict(torch.load(directory/'model.pt', map_location=net.device, weights_only=True))
+        with torch.no_grad():
+            shard.weight.copy_(torch.load(directory/f'rows-{net.rank}.pt', map_location='cpu', weights_only=True))
+        for s in sorted({a for a, _ in schedule.boundaries if a < step} | {step-1}):
+            manager.advance_schedule(s)
+        if step == schedule.total_steps:
+            manager.advance_schedule(step)
+            manager.apply_final_ws_ext()
+        result = evaluate(model, shard, manager, independent=True)
+        assert abs(result-receipt['val_loss']) < 1e-5, (result, receipt)
+        if net.rank == 0:
+            (directory/'verification.json').write_text(json.dumps(dict(step=step, val_loss=result, targets=net.args.val_tokens)))
+        log(f'checkpoint verification: {result:.9f}')
+        return
+    if net.rank == 0:
+        directory.mkdir(exist_ok=True, parents=True)
+        (directory/'manifest.json').write_text(json.dumps(meta, indent=2))
+    if PREFETCH:
+        train_data = training_loader(net.args.data_path, schedule, net.rank, net.world_size, ending,
+                                     net.device, rows=ROWS if PACKED_TRIGRAMS else None)
+    else:
+        train_data = net.distributed_data_generator(
+            net.args.train_files, TRAINING_STAGES[0].batch_size, 896,
+            grad_accum_steps=net.grad_accum_steps,
+        )
+    dist.barrier()
+    torch.cuda.synchronize()
+    torch.cuda.reset_peak_memory_stats()
+    start = time.perf_counter()
+    previous = start
+    timings = []
+    tokens = 0
+    averaged = {}
+    named = dict(model.named_parameters())
+    sampler = HeadSampler(model.vocab_size, net.device, net.rank)
+    for index in range(ending):
+        profiling = index + 1 == args.profile_step
+        if profiling:
+            profile = torch.profiler.profile(activities=[
+                torch.profiler.ProfilerActivity.CPU, torch.profiler.ProfilerActivity.CUDA,
+            ])
+            profile.__enter__()
+        manager.advance_schedule(index)
+        vals = torch.zeros((), device=net.device)
+        if PREFETCH:
+            packed, overflow, row_keys = next(train_data)
+            n = manager.batch_size // 4
+        for micro in range(net.grad_accum_steps):
+            if PREFETCH:
+                buf = packed[micro]
+                x, y, cu = buf[:n], buf[1:n+1].long(), buf[n+1:]
+                bi = net.get_bigram_hash(x)
+                bi.masked_fill_(x == net.BOS_ID, net.args.bigram_vocab_size - 1)
+            else:
+                param = manager.train_loader_send_args if micro == 0 else None
+                x, y, cu, bi = train_data.send(param)
+            # Candidates only affect training; both validation and replay use all active logits.
+            width = candidate_width(index, schedule)
+            candidates, labels = sampler.select(y, width, index, micro, overflow[micro] if PREFETCH else None)
+            phrase = shard.prepacked(n, row_keys[micro]) if PACKED_TRIGRAMS else trigram(shard, x, True)
+            loss = model(x, labels, cu, bi, manager.get_forward_args(), phrase, candidates)
+            (loss * net.grad_scale).backward()
+            vals += loss.detach() / (net.grad_accum_steps * y.numel())
+            tokens += y.numel() * net.world_size
+        manager.step_optimizers(index)
+        row_opt.step(.09 * schedule.get_lr(index))
+        if index >= int(schedule.scheduled_iterations * .72) and (index+1)%4 == 0:
+            if averaged:
+                torch._foreach_lerp_(list(averaged.values()), [p.detach().float() for p in named.values()], .10)
+            else:
+                averaged = {name:p.detach().float().clone() for name,p in named.items()}
+        if net.world_size > 1:
+            dist.all_reduce(vals, op=dist.ReduceOp.AVG)
+        train_loss = vals.item()
+        if not math.isfinite(train_loss):
+            raise FloatingPointError((index, train_loss))
+        step = index + 1
+        if profiling:
+            profile.__exit__(None, None, None)
+            profile.export_chrome_trace(str(directory / f"trace-step-{step}-rank-{net.rank}.json"))
+        now = time.perf_counter()
+        elapsed = now - start
+        step_seconds = now - previous
+        previous = now
+        timings.append(dict(step=step, seconds=step_seconds, loss=train_loss, tokens=tokens))
+        log(f'step:{step}/{ending} train_loss:{train_loss:.8f} train_tokens:{tokens} '
+            f'seconds:{elapsed:.4f} step_seconds:{step_seconds:.4f}')
+        if step not in checks:
+            continue
+        if step == schedule.total_steps:
+            manager.advance_schedule(step)
+            manager.apply_final_ws_ext()
+        val_start = time.perf_counter()
+        originals = {}
+        if averaged:
+            for name,param in named.items():
+                originals[name] = param.data
+                param.data = averaged[name].to(param.dtype)
+        result = evaluate(model, shard, manager)
+        torch.cuda.synchronize()
+        elapsed = time.perf_counter()-start
+        record = dict(step=step, train_tokens=tokens, val_loss=result, wall_clock_seconds=elapsed,
+                      validation_tokens=net.args.val_tokens, parameters=count, validation_seconds=time.perf_counter()-val_start,
+                      peak_allocated_gib=torch.cuda.max_memory_allocated()/2**30)
+        log(f'validation_step:{step}/{ending} val_loss:{result:.9f} wall_clock_seconds:{elapsed:.4f}')
+        if net.rank == 0:
+            with (directory/'validations.jsonl').open('a') as out:
+                print(json.dumps(record), file=out)
+        if result < 3.28 or step == ending:
+            if result < 3.28:
+                torch.save(shard.weight.detach().cpu(), directory/f'rows-{net.rank}.pt')
+                if net.rank == 0:
+                    torch.save(model.state_dict(), directory/'model.pt')
+            dist.barrier()
+            if net.rank == 0:
+                (directory/'summary.json').write_text(json.dumps(record, indent=2))
+            break
+        for name, original in originals.items():
+            named[name].data = original
+        previous = time.perf_counter()
+    if args.benchmark:
+        import statistics
+
+        peak = torch.tensor(torch.cuda.max_memory_allocated(), device=net.device)
+        if net.world_size > 1:
+            dist.all_reduce(peak, op=dist.ReduceOp.MAX)
+        if net.rank == 0:
+            steady = [t["seconds"] for t in timings[5:] if t["step"] != args.profile_step]
+            summary = dict(steps=ending, train_tokens=tokens, gpu=meta["gpu"], gpus=net.world_size,
+                           peak_allocated_gib=peak.item() / 2**30,
+                           median_step_seconds=statistics.median(steady), timings=timings)
+            (directory / "benchmark.json").write_text(json.dumps(summary, indent=2))
+
+if __name__ == '__main__':
+    try:
+        main()
+    finally:
+        dist.destroy_process_group()

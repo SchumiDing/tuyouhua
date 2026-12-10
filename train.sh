@@ -44,10 +44,26 @@ if [[ -f /opt/qwen-pretrain/activate.sh ]]; then
     source /opt/qwen-pretrain/activate.sh
 fi
 
+if [[ "${1:-}" == --recipe && "${2:-}" == e053 ]]; then
+    shift 2
+    e053_runtime="${E053_RUNTIME-/inspire/hdd/global_user/260108540212/pretrain/runtime/e053-torch210-cu128}"
+    if [[ -d "$EXTRA_KERNELS_RUNTIME/nvidia_cutlass_dsl/python_packages" ]]; then
+        export PYTHONPATH="$EXTRA_KERNELS_RUNTIME:$EXTRA_KERNELS_RUNTIME/nvidia_cutlass_dsl/python_packages${PYTHONPATH:+:$PYTHONPATH}"
+    fi
+    if [[ -d "$e053_runtime/python/torch" ]]; then
+        export PYTHONPATH="$e053_runtime/python${PYTHONPATH:+:$PYTHONPATH}"
+    fi
+    if [[ -d "$e053_runtime/fa3" ]]; then
+        export E051_FA3_PATH="${E051_FA3_PATH:-$e053_runtime/fa3/build/torch210-cxx11-cu128-x86_64-linux}"
+    fi
+    export NPROC_PER_NODE
+    exec "${PYTHON:-python3}" -m recipes.e053.launch "$@"
+fi
+
 # bash train.sh --recipe e047 --run-dir /path/to/new-run
 if [[ "${1:-}" == --recipe ]]; then
     if [[ "${2:-}" != e047 ]]; then
-        printf 'Usage: bash train.sh --recipe e047 [--help | e047 options]\n' >&2
+        printf 'Usage: bash train.sh --recipe {e047,e053} [--help | recipe options]\n' >&2
         exit 2
     fi
     shift 2

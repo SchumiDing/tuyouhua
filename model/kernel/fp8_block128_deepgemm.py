@@ -77,7 +77,7 @@ def _quantize(x, q, qt, s, st, rows, cols):
 
 
 @cute.kernel
-def _quantize_vector(x, q, qt, s, st, rows, cols, swiglu: cutlass.Constexpr, forward_only: cutlass.Constexpr):
+def _quantize_vector(x, q, qt, s, st, rows, cols, swiglu: cutlass.Constexpr, forward_only: cutlass.Constexpr, relu_square: cutlass.Constexpr):
     thread, _, _ = cute.arch.thread_idx()
     bm, bn, _ = cute.arch.block_idx()
     row16, col8 = thread // 16, (thread % 16) * 8
@@ -99,6 +99,9 @@ def _quantize_vector(x, q, qt, s, st, rows, cols, swiglu: cutlass.Constexpr, for
                 up_ptr = (ptr + x.shape[1] // 2).align(16)
                 up = cute.make_tensor(up_ptr, vector).load().to(cutlass.Float32)
                 value = ((value / (1.0 + cute.math.exp(-value, fastmath=True))) * up).to(x.element_type)
+            if cutlass.const_expr(relu_square):
+                value = cute.where(value > 0, value, 0.0)
+                value = (value * value).to(x.element_type)
             chunk.store(value.to(cutlass.Float32))
         else:
             chunk.fill(0)
@@ -143,10 +146,10 @@ def _quantize_vector(x, q, qt, s, st, rows, cols, swiglu: cutlass.Constexpr, for
 
 @cute.jit
 def _launch_quant(x, q, qt, s, st, rows, cols, stream: cuda.CUstream,
-                  vectorized: cutlass.Constexpr, swiglu: cutlass.Constexpr, forward_only: cutlass.Constexpr):
+                  vectorized: cutlass.Constexpr, swiglu: cutlass.Constexpr, forward_only: cutlass.Constexpr, relu_square: cutlass.Constexpr):
     grid = [s.shape[0], s.shape[1], 1]
     if cutlass.const_expr(vectorized):
-        _quantize_vector(x, q, qt, s, st, rows, cols, swiglu, forward_only).launch(
+        _quantize_vector(x, q, qt, s, st, rows, cols, swiglu, forward_only, relu_square).launch(
             grid=grid, block=[256, 1, 1], stream=stream)
     else:
         _quantize(x, q, qt, s, st, rows, cols).launch(grid=grid, block=[256, 1, 1], stream=stream)
@@ -158,13 +161,15 @@ def _fp8_view(tensor):
     return view
 
 
-def quantize(x, *, vectorize=True, swiglu=False):
+def quantize(x, *, vectorize=True, swiglu=False, relu_square=False):
     """Make both K-major layouts and the MN-major scales required by DeepGEMM."""
     m, n = x.shape
     if swiglu:
         n //= 2
         if x.shape[1] != 2 * n or n % BLOCK or not x.is_contiguous() or x.data_ptr() % 16 or not vectorize:
             raise ValueError('Fused SwiGLU quantization requires a contiguous pair of 128-aligned projections')
+    if relu_square and (swiglu or n % BLOCK or not x.is_contiguous() or x.data_ptr() % 16 or not vectorize):
+        raise ValueError('Fused ReLU² quantization requires a contiguous 128-aligned projection')
     bm, bn = (m + BLOCK - 1) // BLOCK, (n + BLOCK - 1) // BLOCK
     m_pad, n_pad = bm * BLOCK, bn * BLOCK
     q = torch.empty((m_pad, n_pad), device=x.device, dtype=torch.float8_e4m3fn)
@@ -181,10 +186,10 @@ def quantize(x, *, vectorize=True, swiglu=False):
             forward_only = vectorized and _checkpoint_recording.get()
             args = (from_dlpack(x.detach(), assumed_align=16 if vectorized else 1), _fp8_view(q), _fp8_view(qt),
                     from_dlpack(scales), from_dlpack(scales_t), from_dlpack(rows), from_dlpack(cols), stream)
-            key = (x.shape, x.stride(), x.dtype, x.device, vectorized, swiglu, forward_only)
+            key = (x.shape, x.stride(), x.dtype, x.device, vectorized, swiglu, forward_only, relu_square)
             compiled = _quant_cache.get(key)
             if compiled is None:
-                compiled = _quant_cache[key] = cute.compile(_launch_quant, *args, vectorized, swiglu, forward_only)
+                compiled = _quant_cache[key] = cute.compile(_launch_quant, *args, vectorized, swiglu, forward_only, relu_square)
             compiled(*args)
     return q, qt, scales, rows, cols, scales_t
 
