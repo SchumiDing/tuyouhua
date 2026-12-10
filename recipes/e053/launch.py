@@ -37,6 +37,10 @@ def main():
                         help="overlap NorMuon updates, backward reductions, or both")
     parser.add_argument("--data-pipeline", choices=("default", "prefetch", "routed", "routed-gradients", "routed-async"),
                         default="default", help="prefetch tokens or preplan four-rank trigram exchanges")
+    parser.add_argument("--engram-update", choices=("default", "fused", "fused-overlap"), default="default",
+                        help="fuse owner gradient reduction and RowRMS, optionally overlapping dense updates")
+    parser.add_argument("--engram-client", action="store_true",
+                        help="fuse client expansion and use precomputed groups for its backward")
     parser.add_argument("--async-metrics", action="store_true",
                         help="stage loss transfers while preparing the next training step")
     parser.add_argument("--no-compile", action="store_true")
@@ -63,6 +67,12 @@ def main():
         parser.error("routed data pipelines require four ranks")
     env["E053_OVERLAP"] = options.overlap
     env["E053_DATA_PIPELINE"] = options.data_pipeline
+    if options.engram_update != "default" and options.data_pipeline not in ("routed-gradients", "routed-async"):
+        parser.error("fused Engram updates require routed-gradients or routed-async")
+    if options.engram_client and options.data_pipeline not in ("routed", "routed-gradients", "routed-async"):
+        parser.error("--engram-client requires a routed data pipeline")
+    env["E053_ENGRAM_CLIENT"] = str(int(options.engram_client))
+    env["E053_ENGRAM_UPDATE"] = options.engram_update
     env["E053_ASYNC_METRICS"] = str(int(options.async_metrics))
     baseline = options.baseline or (ranks > 1 and not options.optimized)
     env["E053_BASELINE"] = str(int(baseline))

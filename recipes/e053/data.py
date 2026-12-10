@@ -29,7 +29,7 @@ class TrigramRoute(NamedTuple):
     recv: tuple[int, ...]
 
 
-def plan_trigram_route(tokens, rows, rank, *, coalesce=False):
+def plan_trigram_route(tokens, rows, rank, *, coalesce=False, fuse_owner=False, fuse_client=False):
     """Reconstruct the same sorted requests and source-major owner layout on each rank."""
     world = len(tokens)
     local_rows = rows // world
@@ -50,9 +50,25 @@ def plan_trigram_route(tokens, rows, rank, *, coalesce=False):
         keys[end[rank]:end[rank + 1]] for keys, end in zip(request_keys, offsets)
     ]) - rank * local_rows
     arrays = [owner_keys, positions, inverse]
-    if coalesce:
+    if fuse_client:
+        mapping = np.full(tokens[rank].size, -1, dtype=np.int64)
+        mapping[positions] = inverse
+        counts = np.bincount(inverse, minlength=sum(send))
+        groups = np.argsort(inverse, kind="stable")
+        arrays = [owner_keys, mapping, np.cumsum(np.r_[0, counts]), positions[groups]]
+    if coalesce or fuse_owner:
         owner_unique, owner_inverse = np.unique(owner_keys, return_inverse=True)
-        arrays.extend((owner_unique, owner_inverse))
+        if fuse_owner:
+            # Each sender requests distinct rows, so one slot per rank suffices.
+            slots = np.full((owner_unique.size, world), -1, dtype=np.int64)
+            first = 0
+            for source, count in enumerate(recv):
+                end = first + count
+                slots[owner_inverse[first:end], source] = np.arange(first, end)
+                first = end
+            arrays.extend((owner_unique, slots.ravel()))
+        else:
+            arrays.extend((owner_unique, owner_inverse))
     sizes = tuple(int(x.size) for x in arrays)
     return TrigramRoute(torch.from_numpy(np.concatenate(arrays)), sizes, send, recv)
 
@@ -91,7 +107,7 @@ class _Documents:
 
 
 class _Batches(IterableDataset):
-    def __init__(self, data, schedule, rank, world, steps, rows, route=False, coalesce=False):
+    def __init__(self, data, schedule, rank, world, steps, rows, route=False, coalesce=False, fuse_owner=False, fuse_client=False):
         self.paths = sorted(Path(data).glob("fineweb_train_*.bin"))
         self.schedule = schedule
         self.rank = rank
@@ -100,6 +116,8 @@ class _Batches(IterableDataset):
         self.rows = rows
         self.route = route
         self.coalesce = coalesce
+        self.fuse_owner = fuse_owner
+        self.fuse_client = fuse_client
 
     def __iter__(self):
         docs = _Documents(self.paths)
@@ -139,7 +157,9 @@ class _Batches(IterableDataset):
             packed = np.stack(packed)
             trigram = None
             if self.route:
-                trigram = plan_trigram_route(all_tokens, self.rows, self.rank, coalesce=self.coalesce)
+                trigram = plan_trigram_route(all_tokens, self.rows, self.rank,
+                                             coalesce=self.coalesce, fuse_owner=self.fuse_owner,
+                                             fuse_client=self.fuse_client)
             elif self.rows:
                 keys = [_trigram_keys(row[:n], self.rows) for row in packed]
                 trigram = torch.from_numpy(np.concatenate(keys)), [len(k) for k in keys]
@@ -147,12 +167,12 @@ class _Batches(IterableDataset):
 
 
 def training_loader(data, schedule, rank, world, steps, device, *,
-                    rows=None, route=False, coalesce=False, async_transfer=False):
+                    rows=None, route=False, coalesce=False, async_transfer=False, fuse_owner=False, fuse_client=False):
     if route and (world != 4 or not rows or rows % world):
         raise ValueError("Precomputed routing requires a four-way trigram table")
-    if async_transfer and not route:
-        raise ValueError("Async transfer requires precomputed routing")
-    dataset = _Batches(data, schedule, rank, world, steps, rows, route, coalesce)
+    if (async_transfer or fuse_owner or fuse_client) and not route:
+        raise ValueError("Async transfer and fusion require precomputed routing")
+    dataset = _Batches(data, schedule, rank, world, steps, rows, route, coalesce, fuse_owner, fuse_client)
     loader = iter(DataLoader(dataset, batch_size=None, pin_memory=True,
                              generator=torch.Generator().manual_seed(42)))
     transfer_stream = torch.cuda.Stream(device=device) if async_transfer else None

@@ -55,30 +55,70 @@ class _PlannedEmbedding(torch.autograd.Function):
         return weight_grad, None, None, None
 
 
+class _OwnerRows(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, weight, owner_keys, unique, slots, shard):
+        from model.kernel.e053.trigram_route import gather_owner_rows
+
+        ctx.save_for_backward(unique, slots)
+        ctx.shard = shard
+        return gather_owner_rows(weight, owner_keys)
+
+    @staticmethod
+    def backward(ctx, grad):
+        shard = ctx.shard
+        if shard.pending_rows is not None:
+            raise RuntimeError("Fused owner gradients require one backward per optimizer step")
+        keys, slots = ctx.saved_tensors
+        shard.pending_rows = keys, slots, grad
+        return None, None, None, None, None
+
+
 class RoutedRows(RowShard):
     """Use CPU-planned row IDs and NCCL only for the values and their gradients."""
 
-    def prepacked(self, n, owner_keys, positions, inverse, send, recv, *gradient_route):
-        if gradient_route:
+    pending_rows = None
+
+    def prepacked(self, n, owner_keys, positions, inverse, send, recv, *gradient_route, fuse_owner=False, client_groups=None):
+        if fuse_owner:
+            local = _OwnerRows.apply(self.weight, owner_keys, *gradient_route, self)
+        elif gradient_route:
             local = _PlannedEmbedding.apply(self.weight, owner_keys, *gradient_route)
         else:
             local = F.embedding(owner_keys, self.weight, sparse=True).to(torch.bfloat16)
         fetched = all_to_all_single(
             local.new_empty(sum(send), local.size(1)), local, send, recv, self.group,
         )
+        if client_groups is not None:
+            from model.kernel.e053.trigram_route import expand_rows
+
+            return expand_rows(fetched, positions, inverse, client_groups)
         return fetched.new_zeros(n, local.size(1)).index_copy_(0, positions, fetched[inverse])
 
 
 class RowRMS(ReferenceRowRMS):
-    def __init__(self, shard, *, fused=False, steps=2560):
+    def __init__(self, shard, *, fused=False, steps=2560, fuse_owner=False):
         super().__init__(shard)
         self.fused = fused
-        if fused:
+        self.fuse_owner = fuse_owner
+        if fused or fuse_owner:
             steps = torch.arange(steps + 1, device=shard.weight.device, dtype=torch.int32)
             self.bias_fix = 1 - self.beta ** steps
 
     @torch.no_grad()
     def step(self, lr):
+        if self.fuse_owner:
+            from model.kernel.e053.row_rms import update_owner_rows
+
+            shard = self.shard
+            keys, slots, grad = shard.pending_rows
+            stream = torch.cuda.current_stream(shard.weight.device)
+            for tensor in (keys, slots, grad):
+                tensor.record_stream(stream)
+            update_owner_rows(shard.weight, self.v, self.t, self.bias_fix,
+                              keys, slots, grad.contiguous(), lr, shard.world, self.beta)
+            shard.pending_rows = None
+            return keys.numel()
         if not self.fused:
             return super().step(lr)
 

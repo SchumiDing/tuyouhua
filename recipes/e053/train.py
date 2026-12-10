@@ -1,5 +1,6 @@
 """From-scratch course race with owner-sharded trigram memory."""
 import argparse
+from contextlib import nullcontext
 import gc
 from importlib.util import find_spec
 import json
@@ -12,7 +13,7 @@ from model.e053 import network as net
 from model.e053.config import CONFIG, build_model
 import torch
 import torch.distributed as dist
-from .data import training_loader
+from .data import plan_trigram_route, training_loader
 from .memory import LocalRows, RoutedRows, RowRMS, RowShard
 from lr_scheduler.e053 import TRAINING_STAGES, candidate_width
 
@@ -21,6 +22,9 @@ DIM = CONFIG["trigram_dim"]
 VOCAB = CONFIG["vocab_size"]
 BASELINE = os.environ.get("E053_BASELINE", "0") == "1"
 DATA_PIPELINE = os.environ.get("E053_DATA_PIPELINE", "default")
+ENGRAM_UPDATE = os.environ.get("E053_ENGRAM_UPDATE", "default")
+FUSE_OWNER = ENGRAM_UPDATE != "default"
+FUSE_CLIENT = os.environ.get("E053_ENGRAM_CLIENT", "0") == "1"
 ASYNC_METRICS = os.environ.get("E053_ASYNC_METRICS", "0") == "1"
 ROUTED_TRIGRAMS = DATA_PIPELINE in ("routed", "routed-gradients", "routed-async")
 COALESCE_TRIGRAMS = DATA_PIPELINE in ("routed-gradients", "routed-async")
@@ -32,6 +36,10 @@ FUSED_ROWS = (
 )
 
 
+def profile_range(name, active):
+    return torch.profiler.record_function(name) if active else nullcontext()
+
+
 def trigram(shard, ids, training):
     x = ids.long()
     previous = x.roll(1)
@@ -41,6 +49,13 @@ def trigram(shard, ids, training):
     valid = within & x.ne(50256) & previous.ne(50256) & before.ne(50256)
     keys = ((before * 130363 + previous) * 65537 + x).remainder(ROWS)
     return shard(keys, valid)
+
+
+def routed_trigram(shard, n, route):
+    ids, positions, inverse, *gradient_route = route.packed.split(route.sizes)
+    client_groups = gradient_route.pop(0) if FUSE_CLIENT else None
+    return shard.prepacked(n, ids, positions, inverse, route.send, route.recv, *gradient_route,
+                           fuse_owner=FUSE_OWNER, client_groups=client_groups)
 
 
 def reference_rank_micro(rank, micro):
@@ -107,22 +122,35 @@ def warm_shapes(checks):
     manager = net.TrainingManager(model)
     schedule = net.training_schedule
     sampler = HeadSampler(model.vocab_size, net.device, net.rank)
-    rows = RowRMS(shard, fused=FUSED_ROWS, steps=schedule.total_steps)
+    rows = RowRMS(shard, fused=FUSED_ROWS, steps=schedule.total_steps, fuse_owner=FUSE_OWNER)
+    if FUSE_OWNER or FUSE_CLIENT:
+        import numpy as np
+
+        rng = np.random.default_rng(42)
     boundaries = [a for a,_ in schedule.boundaries]
     events = sorted(set(boundaries + [1, int(schedule.scheduled_iterations * .50)] +
                         [min(s-1, schedule.total_steps-1) for s in checks]))
     for i in events:
         manager.advance_schedule(i)
         def synthetic(n, evaluation):
-            ids = torch.randint(0, 4096, (n+1,), device=net.device)
-            ids[::512] = 50256
+            route = None
+            if not evaluation and (FUSE_OWNER or FUSE_CLIENT):
+                tokens = rng.integers(0, 4096, (4, n + 1), dtype=np.int32)
+                tokens[:, ::512] = 50256
+                ids = torch.from_numpy(tokens[net.rank]).to(device=net.device, dtype=torch.int64)
+                route = plan_trigram_route(tokens[:, :n], ROWS, net.rank, coalesce=COALESCE_TRIGRAMS,
+                                           fuse_owner=FUSE_OWNER, fuse_client=FUSE_CLIENT)
+                route = route._replace(packed=route.packed.to(net.device))
+            else:
+                ids = torch.randint(0, 4096, (n+1,), device=net.device)
+                ids[::512] = 50256
             x, y = ids[:-1].int(), ids[1:].clone()
             cap = net.next_multiple_of_n(n//100 + 64, n=128)
             cu = torch.full((cap,), n, dtype=torch.int32, device=net.device)
             offsets = torch.arange(0,n,512,dtype=torch.int32,device=net.device)
             cu[:len(offsets)] = offsets
             bi = net.get_bigram_hash(x)
-            phrase = trigram(shard,x,not evaluation)
+            phrase = routed_trigram(shard, n, route) if route is not None else trigram(shard, x, not evaluation)
             return x,y,cu,bi,phrase
 
         size = manager.batch_size // (net.world_size * net.grad_accum_steps)
@@ -215,7 +243,8 @@ def main():
     count = sum(p.numel() for p in model.parameters()) + ROWS * DIM
     assert 500_000_000 < count < 2_000_000_000
     manager = net.TrainingManager(model)
-    row_opt = RowRMS(shard, fused=FUSED_ROWS, steps=schedule.total_steps)
+    row_opt = RowRMS(shard, fused=FUSED_ROWS, steps=schedule.total_steps, fuse_owner=FUSE_OWNER)
+    row_stream = torch.cuda.Stream(device=net.device) if ENGRAM_UPDATE == "fused-overlap" else None
     def log(s):
         if net.rank == 0:
             print(s, flush=True)
@@ -226,7 +255,7 @@ def main():
                 setup_seconds=time.perf_counter()-setup, sample_cutoff_steps=int(schedule.scheduled_iterations*.50),
                 baseline=BASELINE, prefetch=PREFETCH, packed_trigram=PACKED_TRIGRAMS, fused_rows=FUSED_ROWS, batched_muon=net.BATCHED_MUON,
                 bucket_replicated=net.BUCKET_REPLICATED, overlap=net.OVERLAP, data_pipeline=DATA_PIPELINE,
-                async_metrics=ASYNC_METRICS,
+                async_metrics=ASYNC_METRICS, engram_update=ENGRAM_UPDATE, engram_client=FUSE_CLIENT,
                 fp8_transpose=not BASELINE and os.environ.get("E053_TRANSPOSE") == "1",
                 fp8_mlp=net.mlp_linear is not None, fp8_attention=net.attn_linear is not torch.nn.functional.linear,
                 benchmark=args.benchmark, compiled=os.environ.get("COMPILE","1")=="1", flash_attention=int(os.environ.get("E051_FA","3")),
@@ -256,7 +285,8 @@ def main():
         train_data = training_loader(net.args.data_path, schedule, net.rank, net.world_size, ending,
                                      net.device, rows=ROWS if PACKED_TRIGRAMS or ROUTED_TRIGRAMS else None,
                                      route=ROUTED_TRIGRAMS, coalesce=COALESCE_TRIGRAMS,
-                                     async_transfer=DATA_PIPELINE == "routed-async")
+                                     async_transfer=DATA_PIPELINE == "routed-async",
+                                     fuse_owner=FUSE_OWNER, fuse_client=FUSE_CLIENT)
     else:
         train_data = net.distributed_data_generator(
             net.args.train_files, TRAINING_STAGES[0].batch_size, 896,
@@ -322,8 +352,7 @@ def main():
             width = candidate_width(index, schedule)
             candidates, labels = sampler.select(y, width, index, micro, overflow[micro] if PREFETCH else None)
             if ROUTED_TRIGRAMS:
-                ids, positions, inverse, *gradient_route = row_keys.packed.split(row_keys.sizes)
-                phrase = shard.prepacked(n, ids, positions, inverse, row_keys.send, row_keys.recv, *gradient_route)
+                phrase = routed_trigram(shard, n, row_keys)
             elif PACKED_TRIGRAMS:
                 phrase = shard.prepacked(n, row_keys[micro])
             else:
@@ -336,8 +365,18 @@ def main():
             # The next forward/backward can be enqueued, but no later update can
             # pass a nonfinite loss from the preceding step.
             finish_pending()
+        row_lr = .09 * schedule.get_lr(index)
+        if row_stream is not None:
+            main_stream = torch.cuda.current_stream(net.device)
+            row_stream.wait_stream(main_stream)
+            with torch.cuda.stream(row_stream), profile_range("engram.row_update", profiling):
+                row_opt.step(row_lr)
         manager.step_optimizers(index, profile=profiling)
-        row_opt.step(.09 * schedule.get_lr(index))
+        if row_stream is None:
+            with profile_range("engram.row_update", profiling):
+                row_opt.step(row_lr)
+        else:
+            main_stream.wait_stream(row_stream)
         if index >= int(schedule.scheduled_iterations * .72) and (index+1)%4 == 0:
             if averaged:
                 torch._foreach_lerp_(list(averaged.values()), [p.detach().float() for p in named.values()], .10)
