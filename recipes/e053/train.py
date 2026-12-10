@@ -73,7 +73,10 @@ def make_model():
     for m in model.modules():
         if isinstance(m, (torch.nn.Embedding, torch.nn.Linear)):
             m.weight.data = m.weight.data.bfloat16()
-    for name in ('attn_gate_bank', 've_gate_bank', 'attn_bank', 'mlp_bank'):
+    banks = ['attn_gate_bank', 've_gate_bank', 'attn_bank', 'mlp_bank']
+    if net.SPLIT_BANKS:
+        banks += ['attn_bank_tail', 'mlp_bank_tail']
+    for name in banks:
         p = getattr(model, name)
         p.data = p.data.bfloat16()
     if net.world_size > 1:
@@ -86,7 +89,10 @@ def make_model():
         with torch.no_grad():
             shard.weight.zero_()
     if os.environ.get("COMPILE", "1") == "1":
-        model.compile(dynamic=False, fullgraph=True)
+        if net.STAGED_BACKWARD:
+            model.compile_stages()
+        else:
+            model.compile(dynamic=False, fullgraph=True)
     return model, shard
 
 
@@ -214,7 +220,7 @@ def main():
                 train_files=net.args.train_files, val_file=net.args.val_files,
                 setup_seconds=time.perf_counter()-setup, sample_cutoff_steps=int(schedule.scheduled_iterations*.50),
                 baseline=BASELINE, prefetch=PREFETCH, packed_trigram=PACKED_TRIGRAMS, fused_rows=FUSED_ROWS, batched_muon=net.BATCHED_MUON,
-                bucket_replicated=net.BUCKET_REPLICATED,
+                bucket_replicated=net.BUCKET_REPLICATED, overlap=net.OVERLAP,
                 fp8_transpose=not BASELINE and os.environ.get("E053_TRANSPOSE") == "1",
                 fp8_mlp=net.mlp_linear is not None, fp8_attention=net.attn_linear is not torch.nn.functional.linear,
                 benchmark=args.benchmark, compiled=os.environ.get("COMPILE","1")=="1", flash_attention=int(os.environ.get("E051_FA","3")),

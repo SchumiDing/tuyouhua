@@ -30,6 +30,8 @@ def main():
                          help="use the upstream paths adapted to the selected rank count")
     backend.add_argument("--optimized", action="store_true",
                          help="enable the data and optimizer paths tuned on a single H200")
+    parser.add_argument("--overlap", choices=("none", "muon", "split", "backward", "full", "graph-split", "graph", "graph-muon"), default="none",
+                        help="overlap NorMuon updates, backward reductions, or both")
     parser.add_argument("--no-compile", action="store_true")
     parser.add_argument("--profile-step", type=int,
                         help="collect a CUDA profiler trace for one training step")
@@ -48,6 +50,9 @@ def main():
     env.setdefault("PYTORCH_ALLOC_CONF", "expandable_segments:True")
     env.update(MAIN_STEPS="2520", E051_FA="3", COMPILE=str(int(not options.no_compile)))
     ranks = options.gpus or int(env.get("NPROC_PER_NODE", "4"))
+    if options.overlap != "none" and ranks != 4:
+        parser.error("--overlap requires four ranks")
+    env["E053_OVERLAP"] = options.overlap
     baseline = options.baseline or (ranks > 1 and not options.optimized)
     env["E053_BASELINE"] = str(int(baseline))
     default_data = DEFAULT_DATA

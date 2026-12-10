@@ -57,6 +57,17 @@ world_size = int(os.environ["WORLD_SIZE"])
 if world_size not in (1, 2, 4):
     raise ValueError("e053 supports 1, 2 or 4 ranks")
 grad_accum_steps = 4 // world_size
+OVERLAP = os.environ.get("E053_OVERLAP", "none")
+STAGED_BACKWARD = OVERLAP in ("split", "backward", "full")
+EARLY_REDUCE = OVERLAP in ("backward", "full")
+GRAPH_REDUCE = OVERLAP in ("graph", "graph-muon")
+WHOLE_GRAPH_SPLIT = GRAPH_REDUCE or OVERLAP == "graph-split"
+SPLIT_BANKS = STAGED_BACKWARD or WHOLE_GRAPH_SPLIT
+MUON_FIRST = OVERLAP in ("muon", "full", "graph-muon")
+if SPLIT_BANKS and world_size != 4:
+    raise ValueError("Overlapped backward requires four ranks and one microbatch per rank")
+if GRAPH_REDUCE:
+    from .overlap import ReduceSuffixGradients, bind, new_id
 BATCHED_MUON = os.environ.get("E053_BASELINE") != "1" and os.environ.get("E053_BATCHED_MUON", "1") == "1"
 BUCKET_REPLICATED = (
     world_size > 1 and os.environ.get("E053_BASELINE") != "1"
@@ -285,8 +296,8 @@ class NorMuonAndAdam:
     corresponding entry in the param_table to specify their hyperparameters (lr_mul, wd_mul, adam_betas, etc.).
 
     Communication and ordering:
-    Gradient communication is explicitly scheduled rather than hook-driven.
-    Reductions are launched in `scatter_order`, while update math and final
+    Suffix reductions can start during backward with overlap enabled.
+    Remaining reductions are launched in `scatter_order`, while update math and final
     gathers are executed in `work_order`. These orders are independent and
     must each contain every parameter label exactly once.
 
@@ -347,6 +358,11 @@ class NorMuonAndAdam:
 
         # Track async operations
         self._reduce_futures: dict[nn.Parameter, tuple] = {}
+        if EARLY_REDUCE:
+            self._early_params = tuple(self._param_by_label[label] for label in ("mlp_tail", "attn_tail"))
+            self._ready_early = set()
+            for param in self._early_params:
+                param.register_post_accumulate_grad_hook(self._overlap_backward)
 
         # Embed/lm_head tying state
         self.split_embed = False
@@ -392,7 +408,7 @@ class NorMuonAndAdam:
 
             # Per-matrix LR multipliers for MLP c_proj (2x LR on odd indices)
             per_matrix_lr_mul = None
-            if label == "mlp":
+            if label in ("mlp", "mlp_tail"):
                 rank = dist.get_rank() if dist.is_initialized() else 0
                 start_idx = rank * chunk_size
                 per_matrix_lr_mul = []
@@ -468,6 +484,26 @@ class NorMuonAndAdam:
 
     # -----------------------------------
     # Reduce/Gather operations
+
+    @torch.no_grad()
+    def _overlap_backward(self, param):
+        # NCCL collectives must be enqueued in the same order on every rank.
+        self._ready_early.add(param)
+        for tail_param in self._early_params:
+            if tail_param in self._reduce_futures:
+                continue
+            if tail_param not in self._ready_early:
+                break
+            self._launch_reduce(tail_param, tail_param.grad)
+            self._ready_early.remove(tail_param)
+
+    @torch.no_grad()
+    def launch_suffix_reductions(self, grad_attn, grad_mlp):
+        for label, grad in (("mlp_tail", grad_mlp), ("attn_tail", grad_attn)):
+            param = self._param_by_label[label]
+            if param in self._reduce_futures:
+                raise RuntimeError(f"Gradient reduction already launched for {label}")
+            self._launch_reduce(param, grad.contiguous())
 
     def _launch_reduce(self, param: nn.Parameter, grad: Tensor):
         """Launch async reduce for a parameter based on its comms policy."""
@@ -695,6 +731,8 @@ class NorMuonAndAdam:
             fut.wait()
 
         self._reduce_futures.clear()
+        if EARLY_REDUCE:
+            self._ready_early.clear()
 
         # Clear grads for updated params
         for param, p_cfg in self.param_cfgs.items():
@@ -1084,6 +1122,22 @@ class ForwardScheduleConfig:
     ws_short: int
     ws_long: int
 
+def _pack_bank_state(module, state_dict, prefix, metadata):
+    for name in ("attn_bank", "mlp_bank"):
+        first = prefix + name
+        tail = state_dict.pop(first + "_tail")
+        state_dict[first] = torch.cat((state_dict[first], tail), dim=0)
+
+
+def _unpack_bank_state(module, state_dict, prefix, *args):
+    for name in ("attn_bank", "mlp_bank"):
+        first = prefix + name
+        if first in state_dict and first + "_tail" not in state_dict:
+            state_dict[first], state_dict[first + "_tail"] = state_dict[first].split(
+                [getattr(module, name).size(0), getattr(module, name + "_tail").size(0)]
+            )
+
+
 class GPT(nn.Module):
     def __init__(self, vocab_size: int, num_layers: int, num_heads: int, head_dim: int, model_dim: int, max_seq_len: int):
         super().__init__()
@@ -1200,34 +1254,60 @@ class GPT(nn.Module):
             )
         )
         self.scalars.label = 'scalars'
+        if SPLIT_BANKS:
+            self._split_projection_banks()
+        if GRAPH_REDUCE:
+            self.overlap_id = new_id()
+
+    def _split_projection_banks(self):
+        for name in ("attn_bank", "mlp_bank"):
+            bank = getattr(self, name)
+            first, tail = bank.detach().split([6, bank.size(0) - 6])
+            matrices_per_layer = bank.reshape[0] // bank.size(0)
+            for suffix, part in (("", first), ("_tail", tail)):
+                new_bank = nn.Parameter(part.clone())
+                new_bank.label = bank.label + suffix
+                new_bank.reshape = (part.size(0) * matrices_per_layer, *bank.reshape[1:])
+                setattr(self, name + suffix, new_bank)
+        self.register_state_dict_post_hook(_pack_bank_state)
+        self.register_load_state_dict_pre_hook(_unpack_bank_state)
+
+    def compile_stages(self):
+        self._run_prefix = torch.compile(self._run_prefix, dynamic=False, fullgraph=True)
+        self._run_suffix = torch.compile(self._run_suffix, dynamic=False, fullgraph=True)
 
     def forward(self, input_seq: Tensor, target_seq: Tensor, seqlens: Tensor, bigram_input_seq: Tensor, schedule_cfg: ForwardScheduleConfig, phrase: Tensor, candidates=None):
         assert input_seq.ndim == 1
+        if STAGED_BACKWARD:
+            x, context, skip = self._run_prefix(input_seq, seqlens, bigram_input_seq, schedule_cfg, phrase)
+            return self._run_suffix(x, context, skip, seqlens, schedule_cfg, target_seq, candidates)
+        if WHOLE_GRAPH_SPLIT:
+            x, context, skip = self._run_prefix(input_seq, seqlens, bigram_input_seq, schedule_cfg, phrase)
+            return self._run_suffix(x, context, skip, seqlens, schedule_cfg, target_seq, candidates)
+        x, context = self._prepare_blocks(input_seq, bigram_input_seq, phrase)
+        x, _, x_backout = self._run_blocks(
+            x, context, None, seqlens, schedule_cfg, self.attn_bank, self.mlp_bank, 0, self.num_layers,
+        )
+        return self._loss(x, x_backout, target_seq, schedule_cfg.mtp_weights, candidates)
 
-        # unpack schedule_cfg
-        mtp_weights, ws_short, ws_long = schedule_cfg.mtp_weights, schedule_cfg.ws_short, schedule_cfg.ws_long
+    def _run_prefix(self, input_seq, seqlens, bigram_input_seq, schedule_cfg, phrase):
+        x, context = self._prepare_blocks(input_seq, bigram_input_seq, phrase)
+        x, skip, _ = self._run_blocks(
+            x, context, None, seqlens, schedule_cfg, self.attn_bank, self.mlp_bank, 0, 6,
+        )
+        return x, context, skip
 
-        # set configs
-        skip_connections = []
-        skip_in = [3] # long attention window on layer 3
-        skip_out = [6] # no attn op on layer 6
-        x_backout = None
-        backout_layer = 7
+    def _run_suffix(self, x, context, skip, seqlens, schedule_cfg, targets, candidates):
+        attn, mlp = self.attn_bank_tail, self.mlp_bank_tail
+        if self.training and GRAPH_REDUCE:
+            x, attn, mlp = ReduceSuffixGradients.apply(x, attn, mlp, self.overlap_id)
+        x, _, x_backout = self._run_blocks(
+            x, context, skip, seqlens, schedule_cfg, attn, mlp, 6, self.num_layers,
+        )
+        return self._loss(x, x_backout, targets, schedule_cfg.mtp_weights, candidates)
 
-        # set lambdas
-        resid_lambdas = self.scalars[: 1 * self.num_layers]
-        x0_lambdas = self.x0_lambdas
-        sa_lambdas = self.scalars[1 * self.num_layers: 3 * self.num_layers].view(-1, 2)
-        bigram_lambdas = self.scalars[3 * self.num_layers: 4 * self.num_layers]
+    def _prepare_blocks(self, input_seq, bigram_input_seq, phrase):
         smear_lambda = self.scalars[4 * self.num_layers]
-        backout_lambda = self.scalars[4 * self.num_layers+1]
-        skip_lambda = self.scalars[4 * self.num_layers+2]
-
-        # set block masks and key shift
-        bm_sizes = [ws_short, ws_short, ws_short, ws_long, ws_short, ws_short, None, ws_short, ws_short, ws_short, ws_long]
-        assert len(bm_sizes) == self.num_layers
-        key_offset = [b==ws_long for b in bm_sizes] # apply partial key offset to long windows
-
         # Embedding lookup - embed is synced from lm_head during tied phase by optimizer
         x = self.embed(input_seq)
         x0_bigram = self.bigram_embed(bigram_input_seq)[None] + phrase.repeat(1, 6)[None]
@@ -1254,12 +1334,26 @@ class GPT(nn.Module):
         assert len(attn_gates) == self.num_layers
         assert len(ve_gates) == self.num_layers
 
-        # unbind weight banks to avoid select_backwards kernel
-        attn_weights = self.attn_bank.unbind(0)  # tuple of [4*dim, hdim] tensors
-        mlp_fcs = self.mlp_bank[:, 0, :, :].unbind(0)  # tuple of [mlp_hdim, dim] tensors
-        mlp_projs = self.mlp_bank[:, 1, :, :].unbind(0)  # tuple of [mlp_hdim, dim] tensors
+        return x, (x0, x0_bigram, allow_previous, ve, attn_gates, ve_gates)
 
-        for i in range(self.num_layers):
+    def _run_blocks(self, x, context, skip_connection, seqlens, schedule_cfg,
+                    attn_bank, mlp_bank, start, stop):
+        x0, x0_bigram, allow_previous, ve, attn_gates, ve_gates = context
+        x_backout = None
+        ws_short, ws_long = schedule_cfg.ws_short, schedule_cfg.ws_long
+        bm_sizes = [ws_short, ws_short, ws_short, ws_long, ws_short, ws_short, None, ws_short, ws_short, ws_short, ws_long]
+        key_offset = [b == ws_long for b in bm_sizes]
+
+        resid_lambdas = self.scalars[:self.num_layers]
+        x0_lambdas = self.x0_lambdas
+        sa_lambdas = self.scalars[self.num_layers:3 * self.num_layers].view(-1, 2)
+        bigram_lambdas = self.scalars[3 * self.num_layers:4 * self.num_layers]
+        skip_lambda = self.scalars[4 * self.num_layers + 2]
+
+        attn_weights = attn_bank.unbind(0)
+        mlp_fcs = mlp_bank[:, 0].unbind(0)
+        mlp_projs = mlp_bank[:, 1].unbind(0)
+        for i in range(start, stop):
             yarn = self.yarn_paired_head if i in self.paired_head_layers else self.yarn
             attn_args = AttnArgs(
                 ve=ve[i],
@@ -1272,27 +1366,30 @@ class GPT(nn.Module):
                 attn_gate_w=attn_gates[i],
                 ve_gate_w=ve_gates[i]
             )
-            if i in skip_out:
+            if i == 6:
                 skip_gate_out = torch.sigmoid(skip_lambda) * 2 * torch.sigmoid(self.skip_gate(x0[..., :self.skip_gate.weight.size(-1)]))
-                x = x + skip_gate_out * skip_connections.pop()
+                x = x + skip_gate_out * skip_connection
             if i == 0:
                 x = (resid_lambdas[0] + x0_lambdas[0]) * x + bigram_lambdas[0] * x0_bigram
             else:
                 x = resid_lambdas[i] * x + x0_lambdas[i] * x0 + bigram_lambdas[i] * x0_bigram
 
             # Get weights for this layer from banks
-            qkvo_w = attn_weights[self.layer_to_attn_idx[i]] if i in self.layer_to_attn_idx else None
-            c_fc = mlp_fcs[self.layer_to_mlp_idx[i]] if i in self.layer_to_mlp_idx else None
-            c_proj = mlp_projs[self.layer_to_mlp_idx[i]] if i in self.layer_to_mlp_idx else None
+            qkvo_w = attn_weights[self.layer_to_attn_idx[i] - start] if i in self.layer_to_attn_idx else None
+            c_fc = mlp_fcs[self.layer_to_mlp_idx[i] - start] if i in self.layer_to_mlp_idx else None
+            c_proj = mlp_projs[self.layer_to_mlp_idx[i] - start] if i in self.layer_to_mlp_idx else None
 
             x = self.blocks[i](x, attn_args, qkvo_w, c_fc, c_proj)
-            if i in skip_in:
-                skip_connections.append(x)
-            if i == backout_layer:
+            if i == 3:
+                skip_connection = x
+            if i == 7:
                 x_backout = x
 
+        return x, skip_connection, x_backout
+
+    def _loss(self, x, x_backout, target_seq, mtp_weights, candidates):
         # back out contributions from first 7 layers that are only required for downstream context and not direct prediction
-        x -= backout_lambda * x_backout
+        x = x - self.scalars[4 * self.num_layers + 1] * x_backout
         x = norm(x)
         # @Grad62304977 added tanh softcapping following Gemma 2 paper, @KoszarskyB reduced it from 30 to 15
         # @YouJiacheng shifted it by +15 (2*sigmoid(2*x)=tanh(x)+1). @classiclarryd updated to 23*sigmoid((logits+5)/7.5)
@@ -1565,6 +1662,15 @@ class TrainingManager():
             "attn", "mlp",        # Large, polar express - process last to maximize overlap
         ]
 
+        muon_labels = ["attn", "mlp"]
+        if SPLIT_BANKS:
+            for label in muon_labels:
+                self.param_table[label + "_tail"] = self.param_table[label]
+            muon_labels = ["mlp_tail", "attn_tail", *muon_labels]
+            self.work_order += ["attn_tail", "mlp_tail"]
+        if MUON_FIRST:
+            self.work_order = muon_labels + [label for label in self.work_order if label not in muon_labels]
+
         adam_defaults = dict(
             lr=0.008,
             eps=1e-10,
@@ -1586,6 +1692,9 @@ class TrainingManager():
             adam_defaults=adam_defaults,
             normuon_defaults=normuon_defaults,
         )
+
+        if GRAPH_REDUCE:
+            bind(model.overlap_id, self.optimizer)
 
         # Split embed from lm_head at 2/3 of training (on an odd step so Adam updates)
         self.split_step = training_schedule.split_step
